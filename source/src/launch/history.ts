@@ -1,5 +1,8 @@
+import type { NetworkId } from "./types";
 // Coins launched from this browser, plus the shared board when a server is available.
 export type Launch = {
+  /** Missing on coins saved before multi-network: those are Base. */
+  network?: NetworkId;
   coin: string;
   tx: string;
   name: string;

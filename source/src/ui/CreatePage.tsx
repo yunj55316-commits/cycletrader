@@ -1,40 +1,51 @@
-import { memo, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { createPortal } from "react-dom";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { ethers } from "ethers";
-import { BUY_HOOK, DEFAULT_START_PRICE, PAIR_FALLBACK_SYMBOL, PAIR_TOKEN, TOKEN_ABI, ZORA_FACTORY } from "../zora/config";
-import { priceToTick, tickToPrice, TOTAL_SUPPLY, walk } from "../zora/curve";
-import { launchCoin, pinMetadata, type LaunchForm, type LaunchResult, type LaunchStep } from "../zora/launch";
-import { testJwt } from "../zora/pinata";
-import { num, usd, useMarket } from "../zora/market";
-import { gateway, saveLaunch } from "../zora/history";
-import { errorText, getSigner, type WalletMode } from "../zora/wallet";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
+import bs58 from "bs58";
+import { launchBase } from "../launch/base/launch";
+import { DEFAULT_START_PRICE, PAIR_FALLBACK_SYMBOL, PAIR_TOKEN, TOKEN_ABI } from "../launch/base/config";
+import { priceToTick, tickToPrice, TOTAL_SUPPLY, walk } from "../launch/base/curve";
+import { launchBnb } from "../launch/bnb";
+import { launchEth, mcapForTick, openingOut, tickForMcap, DEFAULT_TICK } from "../launch/eth";
+import { launchSol, MIGRATION_MULTIPLE, solQuote } from "../launch/sol";
+import { evmSigner } from "../launch/evm";
+import { NETWORKS } from "../launch/networks";
+import { pinMetadata, testJwt } from "../launch/pinata";
+import { num, usd, useMarket } from "../launch/market";
+import { gateway, saveLaunch } from "../launch/history";
+import { errorText } from "../launch/wallet";
+import type { Ctx, LaunchResult, NetworkId, WalletMode } from "../launch/types";
 import CurveChart from "./CurveChart";
 import { forge } from "./forgeEvents";
 
 const CATEGORIES = ["meme", "art", "music", "gaming", "tech", "ai", "community"];
-const STEPS: [LaunchStep, string][] = [
-  ["pin", "Pin logo & metadata"],
-  ["wallet", "Connect wallet"],
-  ["approve", "Approve dev buy"],
-  ["simulate", "Simulate on-chain"],
-  ["send", "Send launch"],
-  ["confirm", "Confirm on Base"],
-];
-const DRAFT = "ct_coin_draft";
+const WIZARD = ["Coin", "Market", "Wallet", "Launch"];
+const DRAFT = "cj_coin_draft";
+const IDS = Object.keys(NETWORKS) as NetworkId[];
 
+type Market = { start: string; devBuy: string; slippage: string; payout: string };
 type Draft = {
-  name: string; symbol: string; description: string; category: string; website: string; twitter: string;
-  priceMode: "price" | "mcap"; startValue: string; devBuy: string; slippage: string; payout: string; referrer: string;
+  network: NetworkId; name: string; symbol: string; description: string; category: string; website: string; twitter: string; telegram: string;
+  priceMode: "price" | "mcap"; referrer: string; holderRewards: boolean; markets: Record<NetworkId, Market>; rpcs: Record<NetworkId, string>;
 };
 
+const market = (start: string, devBuy: string): Market => ({ start, devBuy, slippage: "5", payout: "" });
 const EMPTY: Draft = {
-  name: "", symbol: "", description: "", category: "meme", website: "", twitter: "",
-  priceMode: "price", startValue: DEFAULT_START_PRICE, devBuy: "1", slippage: "5", payout: "", referrer: "",
+  network: "base", name: "", symbol: "", description: "", category: "meme", website: "", twitter: "", telegram: "",
+  priceMode: "price", referrer: "", holderRewards: false,
+  markets: {
+    base: market(DEFAULT_START_PRICE, "1"),
+    solana: market("30", "0.1"),
+    bnb: market("", "0.01"),
+    eth: market(mcapForTick(DEFAULT_TICK).toFixed(2), "0.01"),
+  },
+  rpcs: { base: "", solana: "", bnb: "", eth: "" },
 };
 
 function loadDraft(): Draft {
   try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(DRAFT) || "{}") };
+    const saved = JSON.parse(localStorage.getItem(DRAFT) || "{}") as Partial<Draft>;
+    return { ...EMPTY, ...saved, markets: { ...EMPTY.markets, ...saved.markets }, rpcs: { ...EMPTY.rpcs, ...saved.rpcs } };
   } catch {
     return EMPTY;
   }
@@ -48,28 +59,50 @@ function thumbnail(img: HTMLImageElement) {
   return cv.toDataURL("image/jpeg", 0.82);
 }
 
+const field = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value.trim() ?? "";
+const isDecimal = (v: string) => /^(\d+\.?\d{0,18}|\.\d{1,18})$/.test(v);
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="fld">
+      <span>{label}{hint && <em> · {hint}</em>}</span>
+      {children}
+    </label>
+  );
+}
+
 function CreatePage() {
-  const market = useMarket();
+  const quotes = useMarket();
   const [d, setD] = useState<Draft>(loadDraft);
+  const [at, setAt] = useState(0);
   const [image, setImage] = useState<{ file: File; url: string; thumb: string } | null>(null);
   const [media, setMedia] = useState<File | null>(null);
   const [jwt, setJwt] = useState("");
-  const [reveal, setReveal] = useState(false);
   const [jwtState, setJwtState] = useState("");
   const [mode, setMode] = useState<WalletMode>("burner");
-  const [balance, setBalance] = useState<{ text: string; value: number | null }>({ text: "not checked", value: null });
+  const [keys, setKeys] = useState({ evm: "", sol: "" });
+  const [balance, setBalance] = useState("");
   const [error, setError] = useState("");
-  const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<LaunchStep | null>(null);
-  const [tx, setTx] = useState("");
-  const [result, setResult] = useState<LaunchResult | null>(null);
+  const [result, setResult] = useState<(LaunchResult & { network: NetworkId }) | null>(null);
   const [over, setOver] = useState(false);
-  const pinned = useRef<{ key: string; uri: string } | null>(null);
-  const pairSym = market.pair?.symbol ?? PAIR_FALLBACK_SYMBOL;
+  const pinned = useRef<{ key: string; cid: string; imageCid: string } | null>(null);
+
+  const id = d.network;
+  const net = NETWORKS[id];
+  const m = d.markets[id];
+  const pairSym = quotes.pair?.symbol ?? PAIR_FALLBACK_SYMBOL;
+  const quote = id === "base" ? pairSym : net.coin;
+  const isSol = id === "solana";
+  const key = isSol ? keys.sol : keys.evm;
 
   const set = (p: Partial<Draft>) => setD((v) => ({ ...v, ...p }));
+  const setM = (p: Partial<Market>) => setD((v) => ({ ...v, markets: { ...v.markets, [v.network]: { ...v.markets[v.network], ...p } } }));
   useEffect(() => localStorage.setItem(DRAFT, JSON.stringify(d)), [d]);
+  useEffect(() => {
+    setBalance("");
+    setError("");
+  }, [id, mode]);
 
   useEffect(() => {
     if (!busy) return;
@@ -78,33 +111,35 @@ function CreatePage() {
     return () => removeEventListener("beforeunload", warn);
   }, [busy]);
 
-  // numbers derived from the start price and dev buy
-  const value = Number(d.startValue);
-  const price = d.priceMode === "price" ? value : value / TOTAL_SUPPLY;
-  const priceOk = isFinite(price) && price >= 1e-15 && price <= 1e6;
-  const startTick = priceOk ? priceToTick(price) : 0;
-  const actual = priceOk ? tickToPrice(startTick) : 0;
-  const dev = Math.max(0, Number(d.devBuy) || 0);
-  const curve = useMemo(() => (priceOk ? walk(startTick) : null), [priceOk, startTick]);
-  const buy = useMemo(() => (priceOk && dev > 0 ? walk(startTick, dev) : null), [priceOk, startTick, dev]);
-  const pairUsd = market.pair?.price;
-  const mcap = actual * TOTAL_SUPPLY;
-  const devPct = buy ? (buy.coins / TOTAL_SUPPLY) * 100 : 0;
+  // ---- numbers per network ----
+  const start = Number(m.start);
+  const dev = Math.max(0, Number(m.devBuy) || 0);
+  const basePrice = d.priceMode === "price" ? start : start / TOTAL_SUPPLY;
+  const startOk = id === "bnb" || (id === "base" ? isFinite(basePrice) && basePrice >= 1e-15 && basePrice <= 1e6 : start >= (isSol ? 1 : 0.1) && start <= 1e6);
+  const startTick = id === "base" && startOk ? priceToTick(basePrice) : 0;
+  const curve = useMemo(() => (id === "base" && startOk ? walk(startTick) : null), [id, startOk, startTick]);
 
-  // keep the same market when changing how it is typed: mcap = price × supply
-  const switchMode = (priceMode: Draft["priceMode"]) => {
-    if (priceMode === d.priceMode) return;
-    const next = priceMode === "mcap" ? value * TOTAL_SUPPLY : value / TOTAL_SUPPLY;
-    const text = isFinite(next) && next > 0 ? next.toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 10 }) : d.startValue;
-    set({ priceMode, startValue: text });
-  };
+  const estimate = useMemo(() => {
+    if (!startOk || !dev) return 0;
+    try {
+      if (id === "base") return walk(startTick, dev).coins;
+      if (id === "solana") return solQuote(start, m.devBuy).coins;
+      if (id === "eth") return openingOut(dev, tickForMcap(start));
+      const net = dev * 0.98; // Genius: 2% fee, 6 BNB virtual reserve
+      return (net * TOTAL_SUPPLY) / (6 + net);
+    } catch {
+      return NaN;
+    }
+  }, [id, startOk, startTick, start, dev, m.devBuy]);
 
-  useEffect(() => {
-    if (!review) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setReview(false);
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [review]);
+  const mcapText =
+    !startOk ? "—"
+    : id === "base" ? `${num(tickToPrice(startTick) * TOTAL_SUPPLY)} ${pairSym}`
+    : id === "bnb" ? "6 BNB (fixed)"
+    : id === "eth" ? `${mcapForTick(tickForMcap(start)).toFixed(2)} ETH`
+    : `${num(start)} SOL`;
+  const usdPrice = id === "base" ? quotes.pair?.price : id === "eth" ? quotes.eth?.price : undefined;
+  const mcapUsd = usdPrice && startOk ? usd((id === "base" ? tickToPrice(startTick) * TOTAL_SUPPLY : start) * usdPrice) : "";
 
   const pickImage = (file?: File) => {
     if (!file) return;
@@ -129,295 +164,331 @@ function CreatePage() {
     pickImage(e.dataTransfer.files[0]);
   };
 
+  const context = (): Ctx => ({
+    mode,
+    key: key.trim() || (isSol ? "" : field("inPk")),
+    rpc: d.rpcs[id].trim() || (id === "base" && field("inRpc")) || net.rpc,
+    step: (step, tx) => forge({ type: "step", step, tx }),
+    log: (text) => forge({ type: "log", text }),
+  });
+
   const checkBalance = async () => {
-    setBalance({ text: "checking…", value: null });
+    setBalance("checking…");
     try {
-      const { signer, address } = await getSigner(mode);
-      const token = new ethers.Contract(PAIR_TOKEN, TOKEN_ABI, signer);
-      const [b, eth] = await Promise.all([token.balanceOf(address), signer.getBalance()]);
-      const v = Number(ethers.utils.formatEther(b));
-      setBalance({ text: `${num(v)} ${pairSym} · ${Number(ethers.utils.formatEther(eth)).toFixed(5)} ETH gas`, value: v });
+      const ctx = context();
+      if (isSol) {
+        let owner: PublicKey;
+        if (mode === "burner") {
+          if (!ctx.key) throw new Error("Paste a Solana key first.");
+          owner = Keypair.fromSecretKey(ctx.key.startsWith("[") ? Uint8Array.from(JSON.parse(ctx.key)) : bs58.decode(ctx.key)).publicKey;
+        } else {
+          const w = window as unknown as { solana?: { connect: () => Promise<unknown>; publicKey: PublicKey } };
+          if (!w.solana) throw new Error("No Solana wallet found.");
+          await w.solana.connect();
+          owner = w.solana.publicKey;
+        }
+        const lamports = await new Connection(ctx.rpc, "confirmed").getBalance(owner);
+        setBalance(`${owner.toBase58().slice(0, 6)}… · ${(lamports / 1e9).toFixed(4)} SOL`);
+      } else {
+        const chain = id === "base" ? 8453 : id === "bnb" ? 56 : 1;
+        const { signer, address } = await evmSigner(chain, net.chain, ctx);
+        const coin = Number(ethers.utils.formatEther(await signer.getBalance())).toFixed(5);
+        let pair = "";
+        if (id === "base") pair = ` · ${num(Number(ethers.utils.formatEther(await new ethers.Contract(PAIR_TOKEN, TOKEN_ABI, signer).balanceOf(address))))} ${pairSym}`;
+        setBalance(`${address.slice(0, 8)}… · ${coin} ${net.coin}${pair}`);
+      }
     } catch (e) {
-      setBalance({ text: errorText(e), value: null });
+      setBalance(errorText(e));
     }
   };
 
-  const problems = () => {
-    if (!image) return "Upload a logo.";
-    if (!d.name.trim()) return "Enter a coin name.";
-    if (!d.symbol.trim()) return "Enter a ticker.";
-    if (!jwt.trim()) return "Paste your Pinata JWT so the logo can be pinned.";
-    if (!priceOk) return "The starting market cap value is out of range.";
-    if (d.devBuy && !/^\d*\.?\d{0,18}$/.test(d.devBuy)) return "The dev buy must be a plain number.";
-    const slip = Number(d.slippage);
-    if (!(slip >= 0 && slip <= 50)) return "Slippage must be between 0 and 50%.";
-    for (const [label, a] of [["Payout", d.payout], ["Referrer", d.referrer]])
-      if (a.trim() && !ethers.utils.isAddress(a.trim())) return `${label} address is not valid.`;
-    if (mode === "burner" && !(document.getElementById("inPk") as HTMLInputElement | null)?.value.trim()) return "Paste a burner key in Wallet & Pool, or pick Browser wallet.";
-    if (document.getElementById("stStatus")?.textContent === "running") return "A cycle run is using the wallet. Wait for it to finish.";
+  /** First problem in wizard step `i`, or an empty string. */
+  const problem = (i: number) => {
+    if (i === 0) {
+      if (!image) return "Upload a logo.";
+      if (!d.name.trim()) return "Enter a coin name.";
+      if (!d.symbol.trim()) return "Enter a ticker.";
+    }
+    if (i === 1) {
+      if (!startOk) return "The opening market value is out of range.";
+      if (m.devBuy && !isDecimal(m.devBuy)) return "The first buy must be a plain number.";
+      const slip = Number(m.slippage);
+      if (!(slip >= 0 && slip <= 50)) return "Slippage must be between 0 and 50%.";
+      const payout = m.payout.trim();
+      if (payout) {
+        try {
+          if (isSol) new PublicKey(payout);
+          else if (!ethers.utils.isAddress(payout)) throw new Error();
+        } catch {
+          return `Fee wallet is not a valid ${net.chain} address.`;
+        }
+      }
+      if (id === "base" && d.referrer.trim() && !ethers.utils.isAddress(d.referrer.trim())) return "Referrer address is not valid.";
+    }
+    if (i === 2) {
+      if (mode === "burner" && !(key.trim() || (!isSol && field("inPk")))) return `Paste a ${isSol ? "Solana" : "burner"} key, or pick Browser wallet.`;
+      if (!jwt.trim()) return "Paste your Pinata JWT so the logo can be pinned.";
+    }
     return "";
   };
 
-  const openReview = () => {
-    const p = problems();
-    setError(p);
-    if (!p) setReview(true);
+  const go = (to: number) => {
+    for (let i = 0; i < to; i++) {
+      const p = problem(i);
+      if (p) {
+        setAt(i);
+        return setError(p);
+      }
+    }
+    setError("");
+    setAt(to);
   };
 
+  const preview = () =>
+    forge({ type: "start", network: id, name: d.name || "Demo coin", symbol: d.symbol || "DEMO", pair: quote, logo: image?.url, devBuy: m.devBuy, preview: true });
+
   const run = async () => {
-    setReview(false);
+    const p = problem(0) || problem(1) || problem(2) || (id === "base" && document.getElementById("stStatus")?.textContent === "running" ? "The console is using this wallet. Wait for it to finish." : "");
+    if (p) return setError(p);
     setBusy(true);
     setError("");
-    setTx("");
     setResult(null);
-    forge({ type: "start", name: d.name.trim(), symbol: d.symbol.trim(), pair: pairSym, logo: image!.url, devBuy: d.devBuy || "0" });
+    forge({ type: "start", network: id, name: d.name.trim(), symbol: d.symbol.trim(), pair: quote, logo: image!.url, devBuy: m.devBuy || "0" });
     let sent = "";
+    const ctx = context();
+    const step = ctx.step;
+    ctx.step = (s, tx) => {
+      if (tx && (s === "confirm" || s === "done")) sent = tx;
+      step(s, tx);
+    };
     try {
-      const form: LaunchForm = {
-        name: d.name.trim(), symbol: d.symbol.trim(), description: d.description.trim(), image: image!.file, media,
-        website: d.website.trim(), twitter: d.twitter.trim(), category: d.category, startTick,
-        devBuy: d.devBuy || "0", slippage: Number(d.slippage), payout: d.payout.trim(), referrer: d.referrer.trim(),
+      const info = {
+        name: d.name.trim(), symbol: d.symbol.trim(), description: d.description.trim(),
+        website: d.website.trim(), twitter: d.twitter.trim(), telegram: d.telegram.trim(),
       };
-      setStep("pin");
       // a retry with the same content reuses the earlier pin
-      const key = JSON.stringify([form.name, form.symbol, form.description, form.website, form.twitter, form.category, image!.file.name, image!.file.size, image!.file.lastModified, media?.name, media?.size, media?.lastModified]);
-      if (pinned.current?.key !== key) pinned.current = { key, uri: await pinMetadata(jwt.trim(), form) };
-      const out = await launchCoin(form, pinned.current.uri, mode, (s, detail) => {
-        setStep(s);
-        if (detail) setTx(detail);
-        if (detail && (s === "confirm" || s === "done")) sent = detail;
-        forge({ type: "step", step: s, tx: detail });
-      });
-      setResult(out);
+      const pinKey = JSON.stringify([info, d.category, image!.file.name, image!.file.size, image!.file.lastModified, media?.name, media?.size, media?.lastModified]);
+      if (pinned.current?.key !== pinKey)
+        pinned.current = { key: pinKey, ...(await pinMetadata(jwt.trim(), { ...info, category: d.category, image: image!.file, media }, ctx.log)) };
+      else ctx.log("reusing the files already pinned");
+      const { cid, imageCid } = pinned.current;
+      const common = { ...info, devBuy: m.devBuy || "0", slippage: Number(m.slippage), payout: m.payout.trim() };
+
+      const out: LaunchResult =
+        id === "base" ? await launchBase({ ...common, startTick, referrer: d.referrer.trim() }, `ipfs://${cid}`, ctx)
+        : id === "solana" ? await launchSol({ ...common, uri: gateway(`ipfs://${cid}`), startMcap: start }, ctx)
+        : id === "bnb" ? await launchBnb({ ...common, logo: gateway(`ipfs://${imageCid}`) }, ctx)
+        : await launchEth({ ...common, uri: `ipfs://${cid}`, openMcap: start, holderRewards: d.holderRewards }, ctx);
+
+      setResult({ ...out, network: id });
       void saveLaunch({
-        coin: out.coin, tx: out.tx, name: form.name, symbol: form.symbol, image: image!.thumb, creator: out.creator,
-        startPrice: actual.toPrecision(4), devBuy: form.devBuy, bought: out.bought, at: Date.now(),
+        network: id, coin: out.coin, tx: out.tx, name: info.name, symbol: info.symbol, image: image!.thumb, creator: out.creator,
+        startPrice: mcapText, devBuy: common.devBuy, bought: out.bought, at: Date.now(),
       });
       forge({ type: "done", coin: out.coin, tx: out.tx, bought: out.bought });
     } catch (e) {
-      const message = sent ? `${errorText(e)} — the transaction was already sent. Check it on BaseScan before trying again.` : errorText(e);
+      const message = sent ? `${errorText(e)} — the transaction was already sent. Check the explorer before trying again.` : errorText(e);
       setError(message);
       forge({ type: "error", message, tx: sent || undefined });
     }
     setBusy(false);
   };
 
-  const at = STEPS.findIndex(([s]) => s === step);
+  const summary: [string, string][] = [
+    ["Network", `${net.chain} · ${net.venue}`],
+    ["Paid in", quote],
+    ["Opening value", mcapText + (mcapUsd ? ` (${mcapUsd})` : "")],
+    ["First buy", dev ? `${m.devBuy} ${quote}` : "none"],
+    ["You get about", dev && isFinite(estimate) ? `${num(estimate)} coins` : "—"],
+  ];
 
   return (
-    <section className="page" id="page-create">
-      <header className="portal">
-        <div className="portal-copy">
-          <div className="pill"><span className="pulse-dot" />ZORA FACTORY · BASE</div>
-          <h1>Zora <span className="grad">Portal</span></h1>
-          <p>Forge a coin through Zora&apos;s factory. Every coin launched here is matched with <b>{pairSym}</b>, and your dev buy lands in the same transaction.</p>
-          <div className="portal-actions">
-            <button type="button" className="btn btn-ghost" data-setup="">⚙ Wallet &amp; RPC</button>
-            <button type="button" className="btn btn-sim" disabled={busy} onClick={() => forge({ type: "start", name: d.name || "Demo coin", symbol: d.symbol || "DEMO", pair: pairSym, logo: image?.url, devBuy: d.devBuy, preview: true })}>▶ Preview 3D build</button>
-          </div>
-          <button type="button" className="pair-lock" onClick={() => void navigator.clipboard.writeText(PAIR_TOKEN)} title="Copy the pair token address">
-            <span>🔒 Locked pair</span><code>{PAIR_TOKEN}</code>
+    <section className="page" id="page-create" style={{ "--accent": net.color } as CSSProperties}>
+      <div className="lp-head">
+        <div>
+          <h1>Junkie <span className="grad">Launchpad</span></h1>
+          <p>One coin form, four networks. Your wallet signs; keys are never saved.</p>
+        </div>
+        <button type="button" className="btn btn-sim fit" disabled={busy} onClick={preview}>▶ Preview cutscene</button>
+      </div>
+
+      <div className="nets" role="radiogroup" aria-label="Network">
+        {IDS.map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={n === id} className={n === id ? "on" : ""} disabled={busy} style={{ "--accent": NETWORKS[n].color } as CSSProperties} onClick={() => set({ network: n })}>
+            <i />
+            <b>{NETWORKS[n].chain}</b>
+            <span>{NETWORKS[n].venue}</span>
           </button>
-        </div>
-        <div className="gate" aria-hidden="true">
-          <i /><i /><i />
-          <div className="gate-core">{image ? <img src={image.url} alt="" /> : <span>?</span>}</div>
-          <div className="gate-pair">{pairSym.slice(0, 3).toUpperCase()}</div>
-        </div>
-      </header>
+        ))}
+      </div>
 
-      <div className="forge">
-        <fieldset className="forge-form" disabled={busy}>
-          <div className="card glass">
-            <h2><span className="ic">1</span> Logo &amp; media</h2>
-            <label
-              className={`dropzone ${over ? "over" : ""} ${image ? "has" : ""}`}
-              onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-              onDragLeave={() => setOver(false)}
-              onDrop={drop}
-            >
-              {image ? <img src={image.url} alt="Logo preview" /> : <span className="dz-icon">⬆</span>}
-              <span><b>{image ? image.file.name : "Drop your logo here"}</b><small>{image ? `${(image.file.size / 1024).toFixed(0)} KB · click to replace` : "PNG, JPG, GIF, WEBP or SVG · up to 10 MB"}</small></span>
-              <input type="file" accept="image/*" onChange={(e) => pickImage(e.target.files?.[0])} />
-            </label>
+      <div className="lp">
+        <fieldset className="card glass lp-main" disabled={busy}>
+          <ol className="wiz">
+            {WIZARD.map((label, i) => (
+              <li key={label} className={i === at ? "now" : i < at && !problem(i) ? "done" : ""}>
+                <button type="button" onClick={() => go(i)}><i>{i + 1}</i>{label}</button>
+              </li>
+            ))}
+          </ol>
 
-            <label htmlFor="cMedia">Media config <em>· optional video, audio or art shown on the coin (max 50 MB)</em></label>
-            <input
-              id="cMedia"
-              type="file"
-              accept="video/*,audio/*,image/*,text/html,model/gltf-binary"
-              onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
-                if (f && f.size > 50 * 1024 * 1024) { e.target.value = ""; return setError("Media must be under 50 MB."); }
-                setMedia(f);
-              }}
-            />
-            <p className="fine">content.mime: <code>{media?.type || image?.file.type || "—"}</code>{media ? " · sent as animation_url" : " · logo used as content"}</p>
-
-            <label htmlFor="cJwt">Pinata JWT <em>· pins the logo to IPFS, never saved</em></label>
-            <div className="with-btn">
-              <input id="cJwt" type={reveal ? "text" : "password"} value={jwt} autoComplete="off" spellCheck={false} placeholder="eyJhbGciOi…" onChange={(e) => { setJwt(e.target.value); setJwtState(""); }} />
-              <button type="button" onClick={() => setReveal(!reveal)}>{reveal ? "Hide" : "Show"}</button>
-              <button type="button" disabled={!jwt.trim()} onClick={async () => {
-                setJwtState("testing…");
-                try { await testJwt(jwt.trim()); setJwtState("✓ key works"); } catch (e) { setJwtState(errorText(e)); }
-              }}>Test</button>
+          {at === 0 && (
+            <div className="step">
+              <div className="coin-row">
+                <label className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop} title="PNG, JPG, GIF, WEBP or SVG, up to 10 MB">
+                  {image ? <img src={image.url} alt="Logo preview" /> : <span>⬆<small>Logo</small></span>}
+                  <input type="file" accept="image/*" onChange={(e) => pickImage(e.target.files?.[0])} />
+                </label>
+                <div className="grid2 grow">
+                  <Field label="Name"><input value={d.name} maxLength={32} placeholder="Junkie Cat" onChange={(e) => set({ name: e.target.value })} /></Field>
+                  <Field label="Ticker"><input value={d.symbol} maxLength={10} placeholder="JCAT" onChange={(e) => set({ symbol: e.target.value.toUpperCase().replace(/\s/g, "") })} /></Field>
+                </div>
+              </div>
+              <Field label="Description"><textarea rows={2} maxLength={1000} value={d.description} placeholder="What is this coin about?" onChange={(e) => set({ description: e.target.value })} /></Field>
+              <details>
+                <summary>Links, category and media</summary>
+                <div className="grid2">
+                  <Field label="Website"><input value={d.website} placeholder="https://…" onChange={(e) => set({ website: e.target.value })} /></Field>
+                  <Field label="X / Twitter"><input value={d.twitter} placeholder="https://x.com/…" onChange={(e) => set({ twitter: e.target.value })} /></Field>
+                  <Field label="Telegram"><input value={d.telegram} placeholder="https://t.me/…" onChange={(e) => set({ telegram: e.target.value })} /></Field>
+                  <Field label="Category">
+                    <select value={d.category} onChange={(e) => set({ category: e.target.value })}>
+                      {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                    </select>
+                  </Field>
+                </div>
+                <Field label="Media" hint="optional video, audio or art, max 50 MB">
+                  <input type="file" accept="video/*,audio/*,image/*,text/html,model/gltf-binary" onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    if (f && f.size > 50 * 1024 * 1024) { e.target.value = ""; return setError("Media must be under 50 MB."); }
+                    setMedia(f);
+                  }} />
+                </Field>
+              </details>
             </div>
-            <p className="fine">{jwtState || <>Create one at <a href="https://app.pinata.cloud/developers/api-keys" target="_blank" rel="noreferrer">app.pinata.cloud → API keys</a>.</>}</p>
-          </div>
+          )}
 
-          <div className="card glass">
-            <h2><span className="ic">2</span> Coin details</h2>
-            <div className="row2">
-              <div><label htmlFor="cName">Name</label><input id="cName" value={d.name} maxLength={64} placeholder="Neon Rider" onChange={(e) => set({ name: e.target.value })} /></div>
-              <div><label htmlFor="cSym">Ticker</label><input id="cSym" value={d.symbol} maxLength={16} placeholder="NEON" onChange={(e) => set({ symbol: e.target.value.replace(/\s/g, "") })} /></div>
+          {at === 1 && (
+            <div className="step">
+              <ul className="rules">{net.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+              <div className="grid2">
+                {id === "base" && (
+                  <Field label={d.priceMode === "price" ? "Start price" : "Start market cap"} hint={pairSym}>
+                    <div className="with-btn">
+                      <input inputMode="decimal" value={m.start} onChange={(e) => setM({ start: e.target.value })} />
+                      <button type="button" title="Switch between price and market cap" onClick={() => {
+                        const next = d.priceMode === "price" ? start * TOTAL_SUPPLY : start / TOTAL_SUPPLY;
+                        set({ priceMode: d.priceMode === "price" ? "mcap" : "price" });
+                        if (isFinite(next) && next > 0) setM({ start: next.toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 10 }) });
+                      }}>⇄</button>
+                    </div>
+                  </Field>
+                )}
+                {(isSol || id === "eth") && (
+                  <Field label="Opening market cap" hint={quote}><input inputMode="decimal" value={m.start} onChange={(e) => setM({ start: e.target.value })} /></Field>
+                )}
+                {id === "bnb" && <Field label="Opening market cap" hint="set by Genius"><input value="6 BNB" disabled /></Field>}
+                <Field label="Your first buy" hint={quote}><input inputMode="decimal" value={m.devBuy} placeholder="0" onChange={(e) => setM({ devBuy: e.target.value })} /></Field>
+              </div>
+              <p className="fine">
+                {isSol && startOk ? `Moves to Meteora DAMM v2 near ${num(start * MIGRATION_MULTIPLE)} SOL market cap. Creating the curve costs a little extra rent.` : null}
+                {id === "eth" ? "Gas on Ethereum can cost far more than the launch fee. Check your wallet before signing." : null}
+                {id === "bnb" ? "Price, supply and fees are Genius's own. There is nothing to configure." : null}
+              </p>
+              <details>
+                <summary>Advanced</summary>
+                <div className="grid2">
+                  <Field label="Slippage" hint="%"><input inputMode="decimal" value={m.slippage} onChange={(e) => setM({ slippage: e.target.value })} /></Field>
+                  <Field label="Fee wallet" hint="blank = you"><input value={m.payout} spellCheck={false} disabled={id === "eth" && d.holderRewards} onChange={(e) => setM({ payout: e.target.value })} /></Field>
+                  {id === "base" && <Field label="Referrer" hint="optional"><input value={d.referrer} spellCheck={false} onChange={(e) => set({ referrer: e.target.value })} /></Field>}
+                </div>
+                {id === "eth" && (
+                  <label className="check"><input type="checkbox" checked={d.holderRewards} onChange={(e) => set({ holderRewards: e.target.checked })} /> Pay the 70% creator fee share to all holders instead (cannot be changed later)</label>
+                )}
+              </details>
             </div>
-            <label htmlFor="cDesc">Description</label>
-            <textarea id="cDesc" rows={3} maxLength={1000} value={d.description} placeholder="What is this coin about?" onChange={(e) => set({ description: e.target.value })} />
-            <label>Category</label>
-            <div className="pick">
-              {CATEGORIES.map((c) => <button type="button" key={c} className={d.category === c ? "on" : ""} onClick={() => set({ category: c })}>{c}</button>)}
-            </div>
-            <div className="row2">
-              <div><label htmlFor="cWeb">Website</label><input id="cWeb" value={d.website} placeholder="https://" onChange={(e) => set({ website: e.target.value })} /></div>
-              <div><label htmlFor="cTw">X / Twitter</label><input id="cTw" value={d.twitter} placeholder="@handle" onChange={(e) => set({ twitter: e.target.value })} /></div>
-            </div>
-          </div>
+          )}
 
-          <div className="card glass">
-            <h2><span className="ic">3</span> Market &amp; dev buy</h2>
-            <label htmlFor="cStart">
-              Starting MCAP setting
-              <span className="pick mini">
-                <button type="button" className={d.priceMode === "price" ? "on" : ""} onClick={() => switchMode("price")}>per coin</button>
-                <button type="button" className={d.priceMode === "mcap" ? "on" : ""} onClick={() => switchMode("mcap")}>total mcap</button>
-              </span>
-            </label>
-            <div className="with-btn">
-              <input id="cStart" value={d.startValue} inputMode="decimal" onChange={(e) => set({ startValue: e.target.value })} />
-              <button type="button" onClick={() => set({ priceMode: "price", startValue: DEFAULT_START_PRICE })}>Default</button>
+          {at === 2 && (
+            <div className="step">
+              <div className="pick">
+                <button type="button" className={mode === "burner" ? "on" : ""} onClick={() => setMode("burner")}>Burner key</button>
+                <button type="button" className={mode === "browser" ? "on" : ""} onClick={() => setMode("browser")}>Browser wallet</button>
+              </div>
+              {mode === "burner" && (
+                <Field label={isSol ? "Solana secret key" : "Burner private key"} hint="kept in memory only">
+                  <input type="password" autoComplete="off" spellCheck={false} value={key} placeholder={isSol ? "base58 or [byte array]" : field("inPk") ? "using the key from Wallet & Pool" : "0x…"}
+                    onChange={(e) => setKeys((k) => (isSol ? { ...k, sol: e.target.value } : { ...k, evm: e.target.value }))} />
+                </Field>
+              )}
+              <div className="inline">
+                <button type="button" className="mini" onClick={() => void checkBalance()}>Check balance</button>
+                <span className="fine">{balance}</span>
+              </div>
+              <Field label="Pinata JWT" hint="pins your logo to IPFS, never saved">
+                <div className="with-btn">
+                  <input type="password" autoComplete="off" spellCheck={false} value={jwt} placeholder="eyJhbGciOi…" onChange={(e) => { setJwt(e.target.value); setJwtState(""); }} />
+                  <button type="button" disabled={!jwt.trim()} onClick={async () => {
+                    setJwtState("testing…");
+                    try { await testJwt(jwt.trim()); setJwtState("✓ key works"); } catch (e) { setJwtState(errorText(e)); }
+                  }}>Test</button>
+                </div>
+              </Field>
+              <p className="fine">{jwtState || <>Create one at <a href="https://app.pinata.cloud/developers/api-keys" target="_blank" rel="noreferrer">app.pinata.cloud → API keys</a>.</>}</p>
+              <details>
+                <summary>RPC endpoint</summary>
+                <Field label={`${net.chain} RPC`} hint="blank = default"><input value={d.rpcs[id]} spellCheck={false} placeholder={net.rpc} onChange={(e) => set({ rpcs: { ...d.rpcs, [id]: e.target.value } })} /></Field>
+              </details>
             </div>
-            <p className="fine">{priceOk ? <>Opens at <b>{actual.toPrecision(4)}</b> {pairSym} per coin · fully diluted <b>{num(mcap)}</b> {pairSym}{pairUsd ? <> ≈ {usd(mcap * pairUsd)}</> : null}</> : "Enter a positive number."}</p>
+          )}
 
-            <label htmlFor="cDev">Dev buy <em>· paid in {pairSym}</em></label>
-            <input id="cDev" value={d.devBuy} inputMode="decimal" placeholder="0" onChange={(e) => set({ devBuy: e.target.value })} />
-            <div className="pick">
-              {["1", "10", "100", "1000"].map((v) => <button type="button" key={v} className={d.devBuy === v ? "on" : ""} onClick={() => set({ devBuy: v })}>{v}</button>)}
-              {balance.value !== null && [25, 50, 100].map((p) => <button type="button" key={p} onClick={() => set({ devBuy: String(Math.floor(balance.value! * p * 100) / 10000) })}>{p}%</button>)}
+          {at === 3 && (
+            <div className="step">
+              <dl className="review">
+                <dt>Coin</dt><dd>{d.name} (${d.symbol})</dd>
+                {summary.map(([k, v]) => <div key={k} className="pair-row"><dt>{k}</dt><dd>{v}</dd></div>)}
+                <dt>Wallet</dt><dd>{mode === "burner" ? "burner key" : "browser wallet"}</dd>
+              </dl>
+              <p className="warnline">Real, irreversible transactions on {net.chain} mainnet. Network fees are extra. Try a small first buy before anything bigger.{id === "eth" ? " Sender's contracts are not audited." : ""}</p>
+              <button type="button" className="btn btn-start" onClick={() => void run()}>{busy ? "Launching…" : `Launch on ${net.chain}`}</button>
             </div>
-            <p className="fine">
-              {buy ? <>You get about <b>{num(buy.coins)}</b> coins (<b>{devPct.toFixed(2)}%</b> of supply). Price moves to {buy.endPrice.toPrecision(3)}.</> : "No dev buy. Bots face a 99% fee that fades over 10 seconds."}
-            </p>
-            {devPct > 20 && <p className="warnline">⚠ You would hold {devPct.toFixed(0)}% of supply. Buyers often treat that as a rug risk.</p>}
+          )}
 
-            <label>Wallet</label>
-            <div className="pick">
-              <button type="button" className={mode === "burner" ? "on" : ""} onClick={() => { setMode("burner"); setBalance({ text: "not checked", value: null }); }}>Burner key</button>
-              <button type="button" className={mode === "browser" ? "on" : ""} onClick={() => { setMode("browser"); setBalance({ text: "not checked", value: null }); }}>Browser wallet</button>
-              <button type="button" onClick={() => void checkBalance()}>↻ Balance</button>
-            </div>
-            <p className="fine">{balance.text}</p>
-
-            <details>
-              <summary>Advanced: slippage, payout, referrer</summary>
-              <label htmlFor="cSlip">Dev buy slippage %</label>
-              <input id="cSlip" value={d.slippage} inputMode="decimal" onChange={(e) => set({ slippage: e.target.value })} />
-              <label htmlFor="cPay">Creator rewards go to <em>· blank = your wallet</em></label>
-              <input id="cPay" value={d.payout} placeholder="0x…" spellCheck={false} onChange={(e) => set({ payout: e.target.value })} />
-              <label htmlFor="cRef">Platform referrer <em>· earns part of every trade fee, permanent</em></label>
-              <input id="cRef" value={d.referrer} placeholder="0x… (optional)" spellCheck={false} onChange={(e) => set({ referrer: e.target.value })} />
-            </details>
+          {error && <p className="errline" role="alert">{error}</p>}
+          <div className="wiz-nav">
+            <button type="button" className="mini" disabled={at === 0} onClick={() => go(at - 1)}>← Back</button>
+            {at < 3 && <button type="button" className="mini solid" onClick={() => go(at + 1)}>Next: {WIZARD[at + 1]} →</button>}
           </div>
         </fieldset>
 
-        <aside className="forge-side">
-          <div className="card glass post">
-            <div className="post-head"><span className="post-av" /><b>you</b><small>preview · now</small></div>
-            <div className="post-art">
-              {media?.type.startsWith("video/") ? <MediaPreview file={media} /> : image ? <img src={image.url} alt="" /> : <span>your logo</span>}
-            </div>
-            <div className="post-body">
-              <h3>{d.name || "Coin name"} <em>${d.symbol || "TICKER"}</em></h3>
-              <p>{d.description || "Your description shows here."}</p>
-              <div className="post-stats">
-                <div><label>Market cap</label><b>{pairUsd && priceOk ? usd((buy?.endPrice ?? actual) * TOTAL_SUPPLY * pairUsd) : "—"}</b></div>
-                <div><label>Pair</label><b>{pairSym}</b></div>
-                <div><label>Supply</label><b>1B</b></div>
+        <aside className="card glass lp-side">
+          <div className="token">
+            {image ? <img src={image.url} alt="" /> : <span>?</span>}
+            <div><b>{d.name || "Your coin"}</b><em>${d.symbol || "TICKER"}</em></div>
+          </div>
+          <dl className="review">
+            {summary.map(([k, v]) => <div key={k} className="pair-row"><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+          {curve && <CurveChart curve={curve.points} buy={estimate} unit={pairSym} />}
+          {id === "base" && (
+            <button type="button" className="pair-lock" onClick={() => void navigator.clipboard.writeText(PAIR_TOKEN)} title="Copy the pair token address">
+              <span>🔒 Locked pair</span><code>{PAIR_TOKEN}</code>
+            </button>
+          )}
+          {result && (
+            <div className="success">
+              <b>Live on {NETWORKS[result.network].chain}</b>
+              <code>{result.coin}</code>
+              <div className="links">
+                <button type="button" onClick={() => void navigator.clipboard.writeText(result.coin)}>Copy</button>
+                {NETWORKS[result.network].links(result.coin).map(([label, href]) => <a key={label} href={href} target="_blank" rel="noreferrer">{label} ↗</a>)}
               </div>
             </div>
-          </div>
-
-          <div className="card glass">
-            <h2><span className="ic">📈</span> Launch curve</h2>
-            {curve ? <CurveChart curve={curve.points} buy={buy ? buy.coins : 0} unit={pairSym} /> : <p className="fine">Set a valid starting value to see the curve.</p>}
-            <p className="fine">1B supply: 99% goes into the pool and 1% to you as creator. 1% trade fee.</p>
-          </div>
-
-          <div className="card glass">
-            <h2><span className="ic">🚀</span> Launch</h2>
-            <button className="btn btn-start" onClick={openReview} disabled={busy}>{busy ? "Launching…" : "Review & launch coin"}</button>
-            {step && (
-              <ol className="steps-list">
-                {STEPS.map(([id, label], i) => {
-                  const done = step === "done" || i < at;
-                  return <li key={id} className={done ? "done" : i === at ? (busy ? "now" : "fail") : ""}><i>{done ? "✓" : i + 1}</i>{label}</li>;
-                })}
-              </ol>
-            )}
-            {error && <p className="errline" role="alert">{error}</p>}
-            {tx && !result && <p className="fine"><a href={`https://basescan.org/tx/${tx}`} target="_blank" rel="noreferrer">View transaction ↗</a></p>}
-            {result && (
-              <div className="success">
-                <b>Coin is live 🎉</b>
-                <code>{result.coin}</code>
-                {Number(result.bought) > 0 && <span>Dev buy received {num(Number(result.bought))} coins</span>}
-                <div className="links">
-                  <button type="button" onClick={() => void navigator.clipboard.writeText(result.coin)}>Copy address</button>
-                  <a href={`https://zora.co/coin/base:${result.coin}`} target="_blank" rel="noreferrer">Zora ↗</a>
-                  <a href={`https://basescan.org/tx/${result.tx}`} target="_blank" rel="noreferrer">BaseScan ↗</a>
-                  <a href={`https://dexscreener.com/base/${result.coin}`} target="_blank" rel="noreferrer">Chart ↗</a>
-                  <a href={gateway(result.uri)} target="_blank" rel="noreferrer">Metadata ↗</a>
-                </div>
-              </div>
-            )}
-          </div>
+          )}
         </aside>
       </div>
-
-      {review && createPortal(
-        <div className="modal-back" onClick={() => setReview(false)}>
-          <div className="modal hud" role="dialog" aria-modal="true" aria-labelledby="forgeTitle" onClick={(e) => e.stopPropagation()}>
-            <h2 id="forgeTitle">Launch ${d.symbol}?</h2>
-            <div className="modal-grid">
-              {([
-                ["Name", d.name], ["Paired with", pairSym], ["Start per coin", actual.toPrecision(4)],
-                ["Fully diluted", `${num(mcap)} ${pairSym}`], ["Dev buy", `${dev} ${pairSym}`], ["You receive", buy ? `≈ ${num(buy.coins)}` : "1% creator share"],
-              ] as const).map(([k, v]) => <div key={k}><label>{k}</label><b>{v}</b></div>)}
-            </div>
-            <p>
-              This sends real, irreversible transactions on Base{dev > 0 ? ": an exact-amount approval, then the launch" : ""}. Gas is paid in ETH. The logo and metadata become public on IPFS.
-            </p>
-            <p className="fine">Factory {ZORA_FACTORY.slice(0, 10)}… · buy hook {BUY_HOOK.slice(0, 10)}…</p>
-            <div className="modal-actions">
-              <button className="btn btn-ghost" onClick={() => setReview(false)} autoFocus>Cancel</button>
-              <button className="btn btn-start" onClick={() => void run()}>Confirm &amp; launch</button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
     </section>
   );
-}
-
-function MediaPreview({ file }: { file: File }) {
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file]);
-  return url ? <video src={url} autoPlay muted loop playsInline /> : null;
 }
 
 export default memo(CreatePage);

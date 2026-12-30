@@ -1,4 +1,4 @@
-// Off-chain mirror of Zora's Doppler multicurve, used for the chart and the dev-buy estimate.
+// Off-chain mirror of the Base multicurve, used for the chart and the dev-buy estimate.
 // The exact amount always comes from simulating the real launch call.
 
 export const TICK_SPACING = 200;
@@ -6,7 +6,7 @@ export const TOTAL_SUPPLY = 1_000_000_000;
 export const CREATOR_SUPPLY = 10_000_000;
 export const MARKET_SUPPLY = TOTAL_SUPPLY - CREATOR_SUPPLY;
 
-/** Tick offsets from the start price, the same shape Zora uses for content coins. */
+/** Tick offsets from the start price, the Junkie curve. The Solana portal copies it. */
 export const CURVES = [
   { from: 0, to: 14000, positions: 11, share: "0.05" },
   { from: 12000, to: 21000, positions: 11, share: "0.125" },

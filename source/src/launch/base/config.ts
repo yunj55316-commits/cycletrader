@@ -1,11 +1,10 @@
-// Zora coin contracts on Base mainnet. Checked on-chain (see README).
-export const ZORA_FACTORY = "0x777777751622c0d3258f214F9DF38E35BF45baF3";
+// Coin factory and dev-buy hook on Base mainnet. Checked on-chain (see README).
+export const BASE_FACTORY = "0x777777751622c0d3258f214F9DF38E35BF45baF3";
 /** BuySupplyWithV4SwapHook: makes the first buy inside the launch transaction. */
 export const BUY_HOOK = "0xd8CC7bCA1dE52eA788829B16E375e9B96C18D433";
 /** Every coin launched here is backed by this token, and the dev buy is paid in it. */
 export const PAIR_TOKEN = "0xbb8d01509c98f4719c0934C18009FA5Bc26DBBB4";
 export const PAIR_FALLBACK_SYMBOL = "darkwebhacker";
-export const ZORA_TOKEN = "0x1111111111166b7FE7bd91427724B487980aFc69";
 export const CYCLE_ROUTER = "0x1b81D678ffb9C0263b24A97847620C99d213eB14";
 export const DEFAULT_START_PRICE = "0.00000002";
 export const DEFAULT_RPC = "https://mainnet.base.org";

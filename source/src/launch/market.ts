@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { ethers } from "ethers";
-import { PAIR_TOKEN, ZORA_TOKEN } from "./config";
+import { PAIR_TOKEN } from "./base/config";
 import { readProvider } from "./wallet";
 
 export type Quote = { symbol: string; price: number; change: number; volume: number; liquidity: number; pair: string };
-export type Market = { eth?: Quote; zora?: Quote; pair?: Quote; block?: number; gwei?: number; updated: number };
+export type Market = { eth?: Quote; pair?: Quote; block?: number; gwei?: number; updated: number };
 
 const WETH = "0x4200000000000000000000000000000000000006";
 
@@ -45,9 +45,8 @@ let timer = 0;
 async function refresh() {
   if (document.hidden) return;
   const provider = readProvider();
-  const [eth, zora, pair, block, gas] = await Promise.allSettled([
+  const [eth, pair, block, gas] = await Promise.allSettled([
     fetchQuote(WETH),
-    fetchQuote(ZORA_TOKEN),
     fetchQuote(PAIR_TOKEN),
     provider.getBlockNumber(),
     provider.getGasPrice(),
@@ -56,7 +55,6 @@ async function refresh() {
   const price = value(gas);
   state = {
     eth: value(eth) ?? state.eth,
-    zora: value(zora) ?? state.zora,
     pair: value(pair) ?? state.pair,
     block: value(block) ?? state.block,
     gwei: price ? Number(ethers.utils.formatUnits(price, "gwei")) : state.gwei,

@@ -1,31 +1,35 @@
 import { useEffect, useRef, useState } from "react";
 import { ForgeScene } from "../scene/ForgeScene";
-import type { LaunchStep } from "../zora/launch";
+import { NETWORKS } from "../launch/networks";
+import type { LaunchStep } from "../launch/types";
 import type { ForgeEvent } from "./forgeEvents";
 import { playSound } from "./sound";
 
 type Start = Extract<ForgeEvent, { type: "start" }>;
-type Show = Start & { id: number; step: LaunchStep; tx?: string; coin?: string; bought?: string; error?: string };
+type Line = { at: string; text: string; kind: "" | "step" | "ok" | "err" };
+type Show = Start & { id: number; step: LaunchStep; lines: Line[]; tx?: string; coin?: string; bought?: string; error?: string };
 
+const ORDER: LaunchStep[] = ["pin", "wallet", "approve", "simulate", "send", "confirm", "done"];
 const TARGET: Record<LaunchStep, number> = { pin: 0.9, wallet: 1.25, approve: 1.4, simulate: 1.9, send: 2.45, confirm: 2.85, done: 4 };
-const STAGE: Record<LaunchStep, number> = { pin: 0, wallet: 1, approve: 1, simulate: 1, send: 2, confirm: 2, done: 3 };
-const STAGES = ["Cut", "Scan", "Build", "Match"];
-const TITLES: Record<LaunchStep, [string, string]> = {
-  pin: ["CUTTING THE BLANK", "Pinning the logo and metadata to IPFS."],
-  wallet: ["CALLING THE WALLET", "Connecting to Base."],
-  approve: ["UNLOCKING THE PAIR", "Approving exactly the dev-buy amount. Confirm in your wallet."],
-  simulate: ["SCANNING", "Running the launch on-chain first, without sending it."],
-  send: ["BUILDING", "Sending the launch transaction."],
-  confirm: ["FORGING", "Sent. Waiting for Base to confirm."],
-  done: ["MATCH LOCKED", "Your coin is live and paired."],
+const TITLES: Record<LaunchStep, string> = {
+  pin: "Cut the blank",
+  wallet: "Call the wallet",
+  approve: "Unlock",
+  simulate: "Scan",
+  send: "Build",
+  confirm: "Forge",
+  done: "Match locked",
 };
 /** Preview timings in milliseconds. */
-const PREVIEW: [number, LaunchStep][] = [[2600, "simulate"], [5200, "send"], [6800, "confirm"], [9200, "done"]];
+const PREVIEW: [number, LaunchStep][] = [[1800, "wallet"], [3400, "approve"], [5000, "simulate"], [6800, "send"], [8400, "confirm"], [10400, "done"]];
+
+const line = (text: string, kind: Line["kind"] = ""): Line => ({ at: new Date().toLocaleTimeString("en-GB"), text, kind });
 
 export default function ForgeCutscene() {
   const [show, setShow] = useState<Show | null>(null);
   const [hidden, setHidden] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const feed = useRef<HTMLDivElement>(null);
   const scene = useRef<ForgeScene | null>(null);
   const timers = useRef<number[]>([]);
   const serial = useRef(0);
@@ -36,33 +40,40 @@ export default function ForgeCutscene() {
       timers.current = [];
     };
     const sound = (type: "buy" | "done" | "error") => localStorage.getItem("cj_sound") === "1" && playSound(type);
+    const move = (step: LaunchStep, tx?: string) => {
+      if (step === "send") sound("buy");
+      setShow((s) => s && { ...s, step, tx: tx ?? s.tx, lines: s.step === step ? s.lines : [...s.lines, line(`▶ ${TITLES[step]}`, "step")] });
+    };
+    const add = (text: string, kind: Line["kind"] = "") => setShow((s) => s && { ...s, lines: [...s.lines, line(text, kind)] });
     const onForge = (e: Event) => {
       const d = (e as CustomEvent<ForgeEvent>).detail;
       if (d.type === "start") {
         clear();
         setHidden(false);
-        setShow({ ...d, id: ++serial.current, step: "pin" });
+        const net = NETWORKS[d.network];
+        setShow({
+          ...d, id: ++serial.current, step: "pin",
+          lines: [line(`crypto-junkie@${net.chain.toLowerCase().replace(" ", "-")} $ launch ${d.symbol} --via "${net.venue}"`), line(`▶ ${TITLES.pin}`, "step")],
+        });
         if (d.preview)
-          timers.current = PREVIEW.map(([ms, step]) =>
-            window.setTimeout(() => {
-              setShow((s) => s && { ...s, step });
-              if (step === "send") sound("buy");
-              if (step === "done") sound("done");
-            }, ms),
-          );
+          timers.current = [
+            ...PREVIEW.map(([ms, step]) => window.setTimeout(() => (move(step), step === "done" && sound("done")), ms)),
+            ...net.rules.map((r, i) => window.setTimeout(() => add(`rule: ${r}`), 900 + i * 1500)),
+          ];
       } else if (d.type === "step") {
         // "done" arrives separately, with the coin address
-        if (d.step === "done") return;
-        if (d.step === "send") sound("buy");
-        setShow((s) => s && { ...s, step: d.step, tx: d.tx ?? s.tx });
+        if (d.step !== "done") move(d.step, d.tx);
+        if (d.tx) add(`tx ${d.tx.slice(0, 22)}…`);
+      } else if (d.type === "log") {
+        add(d.text);
       } else if (d.type === "done") {
         sound("done");
         setHidden(false);
-        setShow((s) => s && { ...s, step: "done", coin: d.coin, tx: d.tx, bought: d.bought });
+        setShow((s) => s && { ...s, step: "done", coin: d.coin, tx: d.tx, bought: d.bought, lines: [...s.lines, line(`coin ${d.coin}`, "ok"), line("✓ launch complete", "ok")] });
       } else {
         sound("error");
         setHidden(false);
-        setShow((s) => s && { ...s, error: d.message, tx: d.tx });
+        setShow((s) => s && { ...s, error: d.message, tx: d.tx ?? s.tx, lines: [...s.lines, line(`✕ ${d.message}`, "err")] });
       }
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setHidden(true);
@@ -99,14 +110,21 @@ export default function ForgeCutscene() {
   }, [show]);
 
   useEffect(() => {
+    feed.current?.scrollTo({ top: feed.current.scrollHeight, behavior: "smooth" });
+  }, [show?.lines.length, hidden]);
+
+  useEffect(() => {
     dispatchEvent(new CustomEvent("ct-pause", { detail: open }));
   }, [open]);
 
   if (!show) return null;
 
-  const over = !!show.error || show.step === "done";
-  const [title, line] = show.error ? ["BUILD FAILED", show.error] : TITLES[show.step];
-  const at = STAGE[show.step];
+  const net = NETWORKS[show.network];
+  const done = show.step === "done";
+  const over = !!show.error || done;
+  const at = ORDER.indexOf(show.step);
+  const title = show.error ? "Build failed" : show.preview && done ? "Preview complete" : TITLES[show.step];
+  const detail = show.error ?? (show.preview && done ? "That is the full flow. Nothing was signed, sent or uploaded, and no coin exists." : net.detail[show.step]);
   const close = () => {
     timers.current.forEach(clearTimeout);
     setShow(null);
@@ -117,40 +135,61 @@ export default function ForgeCutscene() {
       {hidden && (
         <button className="forge-dock" onClick={() => setHidden(false)}>
           <b>{title}</b>
-          <small>${show.symbol} · tap to expand</small>
+          <small>${show.symbol} on {net.chain} · tap to expand</small>
         </button>
       )}
-      <div className={`cutscene ${show.error ? "failed" : show.step}`} hidden={hidden} role="dialog" aria-modal="true" aria-label="Coin launch">
+      <div className={`cutscene ${show.error ? "failed" : show.step}`} style={{ "--accent": net.color } as React.CSSProperties} hidden={hidden} role="dialog" aria-modal="true" aria-label="Coin launch">
         <canvas key={show.id} ref={canvas} aria-hidden="true" />
         <div className="cs-bars" aria-hidden="true" />
+        <div key={`${show.id}-${show.step}`} className="cs-flash" aria-hidden="true" />
         <header>
-          <span className={`cs-badge ${show.preview ? "preview" : ""}`}>{show.preview ? "PREVIEW · NOTHING IS SENT" : "LIVE · BASE MAINNET"}</span>
+          <span className={`cs-badge ${show.preview ? "preview" : ""}`}>{show.preview ? "PREVIEW · NOTHING IS SENT" : `LIVE · ${net.chain.toUpperCase()} MAINNET`}</span>
+          <span className="cs-venue">{net.venue}</span>
           <button onClick={over ? close : () => setHidden(true)}>{over ? "Close ✕" : "Hide ⤡"}</button>
         </header>
-        <ol>
-          {STAGES.map((s, i) => (
-            <li key={s} className={show.step === "done" || i < at ? "done" : i === at ? (show.error ? "fail" : "now") : ""}>{s}</li>
-          ))}
+        <div className="cs-progress" aria-hidden="true"><i style={{ width: `${((done ? 7 : at + 0.5) / 7) * 100}%` }} /></div>
+
+        <ol className="cs-rail">
+          {ORDER.map((s, i) => {
+            const state = done || i < at ? "done" : i === at ? (show.error ? "fail" : "now") : "";
+            return (
+              <li key={s} className={state}>
+                <i>{state === "done" ? "✓" : state === "fail" ? "!" : i + 1}</i>
+                <span>{TITLES[s]}</span>
+              </li>
+            );
+          })}
         </ol>
-        <footer>
+
+        <section className="cs-panel">
           <div key={title} className="cs-title" aria-live="polite">
-            <small>${show.symbol} × {show.pair}{Number(show.devBuy) > 0 ? ` · dev buy ${show.devBuy}` : ""}</small>
-            <h2>{show.preview && show.step === "done" ? "PREVIEW COMPLETE" : title}</h2>
-            <p>{show.preview && show.step === "done" ? "This is how a real launch looks. No coin was created." : line}</p>
+            <small>Step {Math.min(at + 1, 7)} of 7 · ${show.symbol} × {show.pair}{Number(show.devBuy) > 0 ? ` · first buy ${show.devBuy}` : ""}</small>
+            <h2 data-text={title}>{title}</h2>
+            <p>{detail}</p>
+          </div>
+          <div className="cs-console">
+            <div className="cs-console-head"><i /><i /><i /><span>launch console</span></div>
+            <div className="cs-feed" ref={feed}>
+              {show.lines.map((l, i) => (
+                <div key={i} className={`cs-line ${l.kind}`}><time>{l.at}</time><span>{l.text}</span></div>
+              ))}
+              {!over && <div className="cs-line"><span className="cs-caret">█</span></div>}
+            </div>
           </div>
           {show.coin && (
             <div className="cs-result">
               <code>{show.coin}</code>
               <div className="links">
                 <button onClick={() => void navigator.clipboard.writeText(show.coin!)}>Copy address</button>
-                <a href={`https://zora.co/coin/base:${show.coin}`} target="_blank" rel="noreferrer">Open on Zora ↗</a>
-                <a href={`https://dexscreener.com/base/${show.coin}`} target="_blank" rel="noreferrer">Chart ↗</a>
+                {net.links(show.coin).map(([label, href]) => <a key={label} href={href} target="_blank" rel="noreferrer">{label} ↗</a>)}
               </div>
             </div>
           )}
-          {show.tx && <a className="cs-tx" href={`https://basescan.org/tx/${show.tx}`} target="_blank" rel="noreferrer">View transaction ↗</a>}
-          {over && <button className="btn btn-primary" onClick={close}>{show.error ? "Back to the portal" : "Done"}</button>}
-        </footer>
+          <div className="cs-foot">
+            {show.tx && <a className="cs-tx" href={net.tx(show.tx)} target="_blank" rel="noreferrer">View transaction ↗</a>}
+            {over && <button className="btn btn-primary" onClick={close}>{show.error ? "Back to the portal" : "Done"}</button>}
+          </div>
+        </section>
       </div>
     </>
   );

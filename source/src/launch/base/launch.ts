@@ -1,28 +1,19 @@
 import { ethers } from "ethers";
-import { BUY_HOOK, FACTORY_ABI, PAIR_TOKEN, TOKEN_ABI, ZORA_FACTORY } from "./config";
+import { BASE_CHAIN_ID, BUY_HOOK, FACTORY_ABI, PAIR_TOKEN, TOKEN_ABI, BASE_FACTORY } from "./config";
 import { CURVES } from "./curve";
-import { pinFile, pinJson } from "./pinata";
-import { fees, getSigner, type WalletMode } from "./wallet";
+import { evmSigner } from "../evm";
+import type { Ctx, LaunchResult } from "../types";
+import { fees } from "../wallet";
 
 export type LaunchForm = {
   name: string;
   symbol: string;
-  description: string;
-  image: File;
-  media: File | null;
-  website: string;
-  twitter: string;
-  category: string;
   startTick: number;
   devBuy: string;
   slippage: number;
   payout: string;
   referrer: string;
 };
-
-export type LaunchStep = "pin" | "wallet" | "approve" | "simulate" | "send" | "confirm" | "done";
-
-export type LaunchResult = { coin: string; tx: string; uri: string; bought: string; creator: string };
 
 const coder = ethers.utils.defaultAbiCoder;
 
@@ -47,37 +38,11 @@ export function encodeBuyHook(buyer: string, amount: ethers.BigNumber, minOut: e
   );
 }
 
-/** Image, optional media and metadata JSON. Returns the metadata URI. */
-export async function pinMetadata(jwt: string, f: LaunchForm): Promise<string> {
-  const image = `ipfs://${await pinFile(jwt, f.image)}`;
-  const media = f.media ? `ipfs://${await pinFile(jwt, f.media)}` : "";
-  const mime = f.media ? f.media.type || "application/octet-stream" : f.image.type;
-  const properties: Record<string, string> = {};
-  if (f.category) properties.category = f.category;
-  if (f.website) properties.website = f.website;
-  if (f.twitter) properties.twitter = f.twitter;
-  const metadata = {
-    name: f.name,
-    symbol: f.symbol,
-    description: f.description,
-    image,
-    ...(media ? { animation_url: media } : {}),
-    content: { uri: media || image, mime },
-    ...(f.website ? { external_url: f.website } : {}),
-    properties,
-  };
-  return `ipfs://${await pinJson(jwt, `${f.symbol}-metadata`, metadata)}`;
-}
-
-export async function launchCoin(
-  f: LaunchForm,
-  uri: string,
-  mode: WalletMode,
-  onStep: (step: LaunchStep, detail?: string) => void,
-): Promise<LaunchResult> {
+export async function launchBase(f: LaunchForm, uri: string, ctx: Ctx): Promise<LaunchResult> {
+  const { mode, step: onStep } = ctx;
   onStep("wallet");
-  const { signer, address } = await getSigner(mode);
-  const provider = signer.provider!;
+  const { signer, address, provider } = await evmSigner(BASE_CHAIN_ID, "Base mainnet", ctx);
+  ctx.log(`wallet ${address.slice(0, 10)}… on Base`);
   const amount = ethers.utils.parseEther(f.devBuy || "0");
   const token = new ethers.Contract(PAIR_TOKEN, TOKEN_ABI, signer);
 
@@ -94,7 +59,7 @@ export async function launchCoin(
     }
   }
 
-  const factory = new ethers.Contract(ZORA_FACTORY, FACTORY_ABI, signer);
+  const factory = new ethers.Contract(BASE_FACTORY, FACTORY_ABI, signer);
   const poolConfig = encodePoolConfig(f.startTick);
   const salt = ethers.utils.hexlify(ethers.utils.randomBytes(32));
   const args = (minOut: ethers.BigNumber) => [
@@ -124,7 +89,7 @@ export async function launchCoin(
 
   let coin = sim.coin as string;
   for (const log of receipt.logs) {
-    if (log.address.toLowerCase() !== ZORA_FACTORY.toLowerCase()) continue;
+    if (log.address.toLowerCase() !== BASE_FACTORY.toLowerCase()) continue;
     try {
       const parsed = factory.interface.parseLog(log);
       if (parsed.name === "CoinCreatedV4") coin = parsed.args.coin;
@@ -132,6 +97,5 @@ export async function launchCoin(
       /* other factory events */
     }
   }
-  onStep("done", tx.hash);
-  return { coin, tx: tx.hash, uri, bought: ethers.utils.formatEther(bought), creator: address };
+  return { coin, tx: tx.hash, bought: ethers.utils.formatEther(bought), creator: address };
 }

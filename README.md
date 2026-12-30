@@ -7,8 +7,8 @@ The source is in `source/`. To rebuild:
     cd source && npm install && npm run build && cp dist/index.html ../index.html
 
 - `src/engine/cycle.js`: trading engine, ported from the original `app.js`
-- `src/zora/`: coin launch (factory, hook, curve, Pinata), market data
-- `src/ui/CreatePage.tsx`, `src/ui/ForgeCutscene.tsx`, `src/scene/ForgeScene.ts`, `src/portal.css`: Zora Portal and its cutscene
+- `src/launch/`: one adapter per network (`base/`, `sol.ts`, `bnb.ts`, `eth.ts`), Pinata, market data
+- `src/ui/CreatePage.tsx`, `src/ui/ForgeCutscene.tsx`, `src/scene/ForgeScene.ts`, `src/portal.css`: Launchpad and its cutscene
 - `src/scene/JunkieScene.ts`: 3D backdrop (coin shield, crown, mascot, slime, coins, candles)
 - `src/ui/JunkieHud.tsx`: console mascot, slime tank and one block per cycle
 - `src/ui/commands.ts`: typed console commands
@@ -16,19 +16,24 @@ The source is in `source/`. To rebuild:
 
 Use burner keys only. Token approvals are unlimited until revoked. Trading with yourself to create volume (wash trading) is illegal in many places.
 
-## Zora Portal (create a coin)
+## Launchpad (create a coin)
 
-Open **Zora Portal**, upload a logo, paste a [Pinata JWT](https://app.pinata.cloud/developers/api-keys), fill in a name and ticker, open **Wallet & RPC** for your burner key (or pick Browser wallet), then **Review & launch coin**.
+Open **Launchpad**, pick a network, then go through Coin → Market → Wallet → Launch. You need a [Pinata JWT](https://app.pinata.cloud/developers/api-keys) and a wallet (burner key or browser wallet). Every launch is simulated before it is sent. Keys and the JWT are never saved.
 
-- Pair and dev buy: always `0xbb8d01509c98f4719c0934c18009fa5bc26dbbb4` (darkwebhacker)
-- Start price: `0.00000002` darkwebhacker per coin by default (about 20 darkwebhacker fully diluted). The **total mcap** switch takes a market cap instead
-- Zora factory `0x777777751622c0d3258f214F9DF38E35BF45baF3`, dev-buy hook `0xd8CC7bCA1dE52eA788829B16E375e9B96C18D433` (Base)
-- The approval is for the exact dev-buy amount. The launch is simulated before it is sent
-- The JWT and private key are never saved
-- A 3D cutscene follows the real launch: cut, scan, build, match. **Preview 3D build** plays it without sending anything
-- Tested on a local fork of Base with Pinata stubbed, not with a mainnet launch. Try a small dev buy first
+| Network | Venue | Contracts | Terms |
+| --- | --- | --- | --- |
+| Base | Junkie multicurve | factory `0x777777751622c0d3258f214F9DF38E35BF45baF3`, buy hook `0xd8CC7bCA1dE52eA788829B16E375e9B96C18D433` | paired with `0xbb8d…bbb4` |
+| Solana | Meteora DBC | DBC program via `@meteora-ag/dynamic-bonding-curve-sdk` 2.0.1 | SOL quote, Base curve shape in 16 segments, 1% fee, DAMM v2 at about 8.2× |
+| BNB Chain | [Genius.fun](https://genius.fun/docs/integrate) Foundation | factory `0x37eE8AeE29C5efd3C1A7edA6dF3F510779928a37`, router `0xd8b71b46498A36A4607EAb5C735BeE1DAb7F263d` | fixed by Genius |
+| Ethereum | [sender.family](https://sender.family/docs) v2 | factory `0x90c7fa39a0121a50be9086d46dac36b7323b6cb8` | opening cap is yours; **unaudited contracts** |
 
-**Launches** lists coins made in this browser. A shared board needs a server with `/api/launches`, which this static page does not have.
+How far each was tested (no real mainnet launch has been made):
+
+- **Base:** previously tested on a local fork; this change only moves the code.
+- **Solana:** the full launch ran in a local VM with the mainnet Meteora programs and received the quoted amount. The config step also simulates on mainnet.
+- **BNB Chain and Ethereum:** the launch calls simulate on mainnet (read-only). Signing and receipt parsing are untested.
+
+Notes: Genius currently rejects Foundation launches with buyback off, so it is on. sender.family may not display images hosted outside its own storage. Browser launches are listed under **My coins**.
 
 ## Console
 

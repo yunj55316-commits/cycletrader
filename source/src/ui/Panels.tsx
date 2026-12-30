@@ -17,11 +17,16 @@ function Panels() {
   <div className="nav-inner">
     <div className="brand"><Logo className="brand-logo" /><span>Crypto Junkie</span></div>
     <div className="nav-links">
-      <a href="#" data-page="dash" className="nav-link active">Dashboard</a>
-      <a href="#" data-page="engine" className="nav-link">Console</a>
-      <a href="#" data-page="create" className="nav-link portal-link">◎ Zora Portal</a>
-      <a href="#" data-page="launches" className="nav-link">Launches</a>
-      <a href="#" data-page="analytics" className="nav-link">Analytics</a>
+      <a href="#" data-page="dash" className="nav-link active">Home</a>
+      <a href="#" data-page="create" className="nav-link portal-link">🚀 Launchpad</a>
+      <a href="#" data-page="launches" className="nav-link">My coins</a>
+      <div className="nav-menu">
+        <button type="button" className="nav-link" aria-haspopup="true">Cycle ▾</button>
+        <div>
+          <a href="#" data-page="engine" className="nav-link">Console</a>
+          <a href="#" data-page="analytics" className="nav-link">Analytics</a>
+        </div>
+      </div>
       <a href="#" data-page="docs" className="nav-link">Docs</a>
     </div>
     <button type="button" className="wallet-chip" id="walletChip" data-setup="" title="Wallet & pool"><span className="dot"></span>Wallet not loaded</button>
@@ -34,12 +39,12 @@ function Panels() {
   <section className="page active" id="page-dash">
     <header className="hero">
       <div className="hero-left">
-        <div className="pill"><span className="pulse-dot"></span>LIVE ON BASE MAINNET · PANCAKESWAP V3</div>
+        <div className="pill"><span className="pulse-dot"></span>BASE · SOLANA · BNB CHAIN · ETHEREUM</div>
         <h1 className="drip-title">Crypto<br />Junkie</h1>
-          <p className="tagline">Liquidity cycles for people who never log off.</p>
-        <p className="sub">Cycle engine for concentrated-liquidity pools. Low-gas execution, browser-only keys and live 3D feedback on every trade.</p>
+          <p className="tagline">Launch coins without logging off.</p>
+        <p className="sub">One launchpad for four networks, with browser-only keys and a live console for every step. The cycle console runs on Base.</p>
         <div className="hero-ctas">
-          <button className="btn btn-primary big" data-page="create">◎ Create coin <span className="arr">→</span></button>
+          <button className="btn btn-primary big" data-page="create">🚀 Launch a coin <span className="arr">→</span></button>
           <button className="btn btn-ghost big" data-page="engine">Open Console <span className="arr">→</span></button>
           <button className="btn btn-ghost big" data-page="docs">How it works</button>
         </div>
@@ -106,11 +111,12 @@ function Panels() {
       <div className="card glass step"><div className="stepnum">3</div><h3>Run</h3><p>Each cycle buys exactly your amount (exactOutputSingle), then sells it back (exactInputSingle) with minimum-fee EIP-1559 gas on Base. Everything shows in the console: the mascot, the slime tank and the log.</p></div>
     </div>
     <div className="card glass">
-      <h2><span className="ic">◎</span> Zora Portal</h2>
-      <p>· Upload a logo, paste a Pinata JWT, pick a name and ticker, then launch. The JWT is kept in memory only.<br />
-         · Every coin is paired with darkwebhacker (0xbb8d…bbb4), and the dev buy is paid in it.<br />
-         · Default start price is 0.00000002 darkwebhacker per coin. Switch to "total mcap" to type a market cap instead.<br />
-         · The launch is simulated first. The approval is for the exact dev-buy amount.</p>
+      <h2><span className="ic">🚀</span> Launchpad</h2>
+      <p>· <b>Base:</b> Junkie multicurve, always paired with darkwebhacker (0xbb8d…bbb4). The first buy lands in the launch transaction.<br />
+         · <b>Solana:</b> Meteora Dynamic Bonding Curve in SOL, with the Base curve shape. Migrates to DAMM v2 at about 8.2× the start price.<br />
+         · <b>BNB Chain:</b> Genius.fun Foundation launch. Terms are fixed by Genius.<br />
+         · <b>Ethereum:</b> sender.family, straight into a locked Uniswap v4 market. You pick the opening market cap. Its contracts are unaudited.<br />
+         · Every launch is simulated before it is sent. Keys and the Pinata JWT are never saved.</p>
     </div>
     <div className="card glass warn-card">
       <h2><span className="ic">⚠</span> Safety</h2>
@@ -122,7 +128,7 @@ function Panels() {
 
 </main>
 
-<footer>Crypto Junkie · client-side execution · PancakeSwap V3 · Zora coins · Base mainnet · <span className="dim">burner keys only</span></footer>
+<footer>Crypto Junkie · client-side execution · Base · Solana · BNB Chain · Ethereum · <span className="dim">burner keys only</span></footer>
 
     </div>
 <div className="toasts" id="toasts"></div>

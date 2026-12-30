@@ -28,3 +28,31 @@ export function pinJson(jwt: string, name: string, content: unknown) {
     body: JSON.stringify({ pinataContent: content, pinataMetadata: { name } }),
   });
 }
+
+export type CoinFiles = {
+  name: string; symbol: string; description: string; image: File; media: File | null;
+  website: string; twitter: string; telegram: string; category: string;
+};
+
+/** Pins the logo, optional media and the metadata JSON. Returns both content ids. */
+export async function pinMetadata(jwt: string, f: CoinFiles, log: (text: string) => void) {
+  const imageCid = await pinFile(jwt, f.image);
+  log(`logo pinned ${imageCid.slice(0, 18)}…`);
+  const image = `ipfs://${imageCid}`;
+  const media = f.media ? `ipfs://${await pinFile(jwt, f.media)}` : "";
+  const mime = f.media ? f.media.type || "application/octet-stream" : f.image.type;
+  const properties: Record<string, string> = {};
+  for (const k of ["category", "website", "twitter", "telegram"] as const) if (f[k]) properties[k] = f[k];
+  const cid = await pinJson(jwt, `${f.symbol}-metadata`, {
+    name: f.name,
+    symbol: f.symbol,
+    description: f.description,
+    image,
+    ...(media ? { animation_url: media } : {}),
+    content: { uri: media || image, mime },
+    ...(f.website ? { external_url: f.website } : {}),
+    properties,
+  });
+  log(`metadata pinned ${cid.slice(0, 18)}…`);
+  return { cid, imageCid };
+}

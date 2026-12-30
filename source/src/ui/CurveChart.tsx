@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { Point } from "../zora/curve";
-import { TOTAL_SUPPLY } from "../zora/curve";
-import { num } from "../zora/market";
+import type { Point } from "../launch/base/curve";
+import { TOTAL_SUPPLY } from "../launch/base/curve";
+import { num } from "../launch/market";
 
 const W = 320;
 const H = 150;

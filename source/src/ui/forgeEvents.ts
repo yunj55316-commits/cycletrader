@@ -1,9 +1,10 @@
-import type { LaunchStep } from "../zora/launch";
+import type { LaunchStep, NetworkId } from "../launch/types";
 
 /** Sent on window "ct-forge" to drive the launch cutscene. Display only. */
 export type ForgeEvent =
-  | { type: "start"; name: string; symbol: string; pair: string; logo?: string; devBuy: string; preview?: boolean }
+  | { type: "start"; network: NetworkId; name: string; symbol: string; pair: string; logo?: string; devBuy: string; preview?: boolean }
   | { type: "step"; step: LaunchStep; tx?: string }
+  | { type: "log"; text: string }
   | { type: "done"; coin: string; tx: string; bought: string }
   | { type: "error"; message: string; tx?: string };
 
