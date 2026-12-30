@@ -27,9 +27,14 @@ export default function Stage() {
     const onPage = (e: Event) => {
       if (scene.current) scene.current.page = (e as CustomEvent<string>).detail;
     };
+    const onPause = (e: Event) => {
+      if (scene.current) scene.current.paused = (e as CustomEvent<boolean>).detail;
+    };
+    addEventListener("ct-pause", onPause);
     addEventListener("ct-cut", onCut);
     addEventListener("ct-page", onPage);
     return () => {
+      removeEventListener("ct-pause", onPause);
       removeEventListener("ct-cut", onCut);
       removeEventListener("ct-page", onPage);
       scene.current?.dispose();

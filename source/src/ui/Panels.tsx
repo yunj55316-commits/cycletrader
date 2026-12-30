@@ -1,5 +1,7 @@
 import { memo } from "react";
 import EnginePage from "./EnginePage";
+import CreatePage from "./CreatePage";
+import LaunchesPage from "./LaunchesPage";
 import Logo from "./Logo";
 import desk from "../assets/desk.webp";
 
@@ -17,6 +19,8 @@ function Panels() {
     <div className="nav-links">
       <a href="#" data-page="dash" className="nav-link active">Dashboard</a>
       <a href="#" data-page="engine" className="nav-link">Console</a>
+      <a href="#" data-page="create" className="nav-link portal-link">◎ Zora Portal</a>
+      <a href="#" data-page="launches" className="nav-link">Launches</a>
       <a href="#" data-page="analytics" className="nav-link">Analytics</a>
       <a href="#" data-page="docs" className="nav-link">Docs</a>
     </div>
@@ -35,7 +39,8 @@ function Panels() {
           <p className="tagline">Liquidity cycles for people who never log off.</p>
         <p className="sub">Cycle engine for concentrated-liquidity pools. Low-gas execution, browser-only keys and live 3D feedback on every trade.</p>
         <div className="hero-ctas">
-          <button className="btn btn-primary big" data-page="engine">Open Console <span className="arr">→</span></button>
+          <button className="btn btn-primary big" data-page="create">◎ Create coin <span className="arr">→</span></button>
+          <button className="btn btn-ghost big" data-page="engine">Open Console <span className="arr">→</span></button>
           <button className="btn btn-ghost big" data-page="docs">How it works</button>
         </div>
         <div className="kpi-row">
@@ -59,6 +64,8 @@ function Panels() {
   </section>
 
   <EnginePage />
+  <CreatePage />
+  <LaunchesPage />
 
   {/* ============ ANALYTICS ============ */}
   <section className="page" id="page-analytics">
@@ -91,12 +98,19 @@ function Panels() {
   <section className="page" id="page-docs">
     <div className="page-head">
       <h1>How it <span className="grad">works</span></h1>
-      <p>Three steps. Zero servers. Keys never leave the page.</p>
+      <p>Keys never leave the page.</p>
     </div>
     <div className="steps">
       <div className="card glass step"><div className="stepnum">1</div><h3>Load the pool</h3><p>Open Wallet &amp; Pool and paste the pool address and token pair. The app reads slot0 price, in-range liquidity, and verifies the PancakeSwap V3 router against the pool's factory automatically.</p></div>
       <div className="card glass step"><div className="stepnum">2</div><h3>Set your cycle</h3><p>Choose amount (default 5000 tokens), number of cycles, and slippage. Approvals are sent automatically — infinite allowance, one-time per token.</p></div>
       <div className="card glass step"><div className="stepnum">3</div><h3>Run</h3><p>Each cycle buys exactly your amount (exactOutputSingle), then sells it back (exactInputSingle) with minimum-fee EIP-1559 gas on Base. Everything shows in the console: the mascot, the slime tank and the log.</p></div>
+    </div>
+    <div className="card glass">
+      <h2><span className="ic">◎</span> Zora Portal</h2>
+      <p>· Upload a logo, paste a Pinata JWT, pick a name and ticker, then launch. The JWT is kept in memory only.<br />
+         · Every coin is paired with darkwebhacker (0xbb8d…bbb4), and the dev buy is paid in it.<br />
+         · Default start price is 0.00000002 darkwebhacker per coin. Switch to "total mcap" to type a market cap instead.<br />
+         · The launch is simulated first. The approval is for the exact dev-buy amount.</p>
     </div>
     <div className="card glass warn-card">
       <h2><span className="ic">⚠</span> Safety</h2>
@@ -108,7 +122,7 @@ function Panels() {
 
 </main>
 
-<footer>Crypto Junkie · client-side execution · PancakeSwap V3 · Base mainnet · <span className="dim">burner keys only</span></footer>
+<footer>Crypto Junkie · client-side execution · PancakeSwap V3 · Zora coins · Base mainnet · <span className="dim">burner keys only</span></footer>
 
     </div>
 <div className="toasts" id="toasts"></div>

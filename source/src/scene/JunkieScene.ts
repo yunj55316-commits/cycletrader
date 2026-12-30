@@ -36,6 +36,8 @@ function coinTexture() {
 
 export class JunkieScene {
   page = "dash";
+  /** set while the launch cutscene covers the page */
+  paused = false;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -219,6 +221,7 @@ export class JunkieScene {
     const now = performance.now();
     const dt = Math.min((now - this.last) / 1000, 0.05) * (this.motion ? 1 : 0);
     this.last = now;
+    if (this.paused) return;
     this.time += dt;
     const t = this.time;
     const speed = 1 + this.energy * 2 + this.boost * 3;
