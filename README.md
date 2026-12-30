@@ -19,3 +19,9 @@ Use burner keys only. Token approvals are unlimited until revoked. Trading with 
 - Phase tracker, log filters, copy/export, history CSV export
 - `src/scene/Extras.ts`: hex platform, cycle chain, data cubes, trade streams
 - Start stays locked if the quote token is not the pool's token0 (swap direction would be wrong)
+
+## Run cutscene and setup popup
+
+- **Wallet & Pool** popup holds the RPC, private key, tokens and pool address. Loading the pool closes it
+- The cutscene stays on screen from the first order until the last cycle ends. `Esc` minimises it to a dock, and **Stop** finishes the current cycle first
+- Inputs are locked during a run, and editing the wallet or market keeps Start locked until the pool is loaded again

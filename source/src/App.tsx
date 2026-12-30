@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import "./upgrade.css";
+import "./theater.css";
 import { initEngine } from "./engine/cycle";
 import Panels from "./ui/Panels";
 import Stage from "./ui/Stage";
 import LaunchModal from "./ui/LaunchModal";
+import SetupModal from "./ui/SetupModal";
 import { initExtras } from "./ui/terminal";
 
 let started = false;
@@ -22,6 +24,7 @@ export default function App() {
     <>
       <Stage />
       <Panels />
+      <SetupModal />
       <LaunchModal />
     </>
   );

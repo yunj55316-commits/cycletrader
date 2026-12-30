@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SceneEngine, type Shot, type Theme } from "../scene/SceneEngine";
 import { buildCut, type Cut, type CutData } from "./scripts";
 import { playSound } from "./sound";
+import Theater from "./Theater";
+import { isOver, reduceRun, RUN_EVENTS, type Run } from "./runState";
 
 type Prefs = { theme: Theme; cuts: boolean; sound: boolean; high: boolean };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32,11 +34,14 @@ export default function Stage() {
   prefsRef.current = prefs;
   const [cut, setCut] = useState<(Cut & { id: number; preview: boolean }) | null>(null);
   const [open, setOpen] = useState(false);
+  const [run, setRun] = useState<Run | null>(null);
+  const [minimized, setMinimized] = useState(false);
+  const theater = !!run && prefs.cuts && !minimized;
 
   const chain = useRef({ done: 0, total: 0 });
 
   const show = useCallback((data: CutData, force = false) => {
-    if (data.type === "pulse") return engine.current?.pulse();
+    if (data.type === "pulse") engine.current?.pulse();
     const fx = engine.current?.extras;
     if (fx && !force) {
       if (data.type === "load") {
@@ -50,6 +55,15 @@ export default function Stage() {
       if (data.type === "cycle") c0.done = data.n ?? c0.done;
       if (["buy", "sell", "cycle", "done", "stopped", "error"].includes(data.type))
         fx.setChain(c0.done, c0.total, !["done", "stopped", "error"].includes(data.type));
+    }
+    // real and simulated runs are shown by the persistent theater, not by timed scenes
+    if (!force && RUN_EVENTS.includes(data.type)) {
+      if (data.type === "start") setMinimized(false);
+      setCut(null);
+      setRun((prev) => reduceRun(prev, data));
+      if (data.sym && !data.sim) engine.current?.setSymbol(data.sym);
+      if (prefsRef.current.sound && data.type !== "start" && data.type !== "pulse") playSound(data.type as Shot);
+      return;
     }
     const c = buildCut(data);
     if (!force && !data.sim && data.sym && data.sym !== "TOKEN") engine.current?.setSymbol(data.sym);
@@ -74,7 +88,11 @@ export default function Stage() {
     const onPage = (e: Event) => {
       if (engine.current) engine.current.page = (e as CustomEvent<string>).detail;
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && end();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      end();
+      setMinimized(true);
+    };
     addEventListener("ct-cut", onCut);
     addEventListener("ct-page", onPage);
     addEventListener("keydown", onKey);
@@ -95,15 +113,33 @@ export default function Stage() {
     localStorage.setItem("ct_view", JSON.stringify(prefs));
   }, [prefs]);
 
+  // the 3D scene follows the run for as long as the theater is up
   useEffect(() => {
-    document.body.classList.toggle("cinema", !!cut);
+    engine.current?.setRun(theater ? run!.phase : null);
+  }, [theater, run?.phase]);
+
+  // finished runs close themselves; faults stay until dismissed
+  useEffect(() => {
+    if (!run || !isOver(run.phase) || run.phase === "error") return;
+    const id = setTimeout(() => setRun(null), 12000);
+    return () => clearTimeout(id);
+  }, [run?.phase]);
+
+  useEffect(() => {
+    document.body.classList.toggle("cinema", !!cut || theater);
+  }, [cut, theater]);
+
+  useEffect(() => {
     if (!cut) return;
     const id = setTimeout(end, cut.dur * 1000);
     return () => clearTimeout(id);
   }, [cut, end]);
 
   const set = (p: Partial<Prefs>) => setPrefs((v) => ({ ...v, ...p }));
-  const running = !!cut && (document.getElementById("btnStop") as HTMLButtonElement | null)?.disabled === false;
+  const stopRun = () => {
+    document.getElementById("btnStop")!.click();
+    setRun((r) => r && { ...r, stopping: true });
+  };
   const previews: Shot[] = ["intro", "load", "buy", "sell", "cycle", "done", "error"];
 
   return (
@@ -138,13 +174,16 @@ export default function Stage() {
         <button className="director-toggle hud" onClick={() => setOpen(!open)} aria-expanded={open}>🎬 Director</button>
       </div>
 
+      {run && prefs.cuts && (
+        <Theater run={run} minimized={minimized} onMinimize={setMinimized} onStop={stopRun} onClose={() => setRun(null)} />
+      )}
+
       {cut && (
         <div className={`cinematic ${cut.shot}`} key={cut.id} role="status">
           <div className="letter top">
             <span className="rec">● {cut.preview ? "PREVIEW · NO TRADES" : "LIVE SCENE"}</span>
             <span>{cut.chapter}</span>
             <div>
-              {running && !cut.preview && <button className="stop" onClick={() => document.getElementById("btnStop")!.click()}>■ Stop cycles</button>}
               <button onClick={end}>Skip ▸▸ <kbd>Esc</kbd></button>
             </div>
           </div>

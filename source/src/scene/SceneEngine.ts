@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { Extras } from "./Extras";
+import { Hyper } from "./Hyper";
+import type { Phase } from "../ui/runState";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -25,6 +27,15 @@ const PATHS: Record<Shot, Key[]> = {
   done: [[0, 0, -1.5, 6, 0, 0, 0], [0.5, 8, 7, 12, 0, 0, -2], [1, -4, 9, 15, 0, 0, -2]],
   stopped: [[0, 2, 1, 6, 0, 0, 0], [1, 0, 3, 11, 0, 0, 0]],
   error: [[0, 0, 0.3, 4.2, 0, 0, 0], [1, 1.6, 0.2, 5, 0, 0, 0]],
+};
+
+// camera angles the director hops between during a run: position, roll
+const RUN_ANGLES: [number, number, number, number][] = [
+  [0, 0.8, 9.5, 0], [7.5, 3.2, 7, 0.09], [-2.5, -1.2, 7.5, -0.12], [-8.5, 2, 5.5, 0.06], [0.5, 7.5, 8.5, 0], [4, 0.3, 6.2, -0.08],
+];
+const PHASE_COLOR: Record<Phase, number> = {
+  arming: 0x2f9bff, approve: 0x9b6bff, buy: 0x1dff8a, confirm: 0x1dff8a, sell: 0xff4d74,
+  sealed: 0xffc940, done: 0xffc940, stopped: 0x8a94ab, error: 0xff2040,
 };
 
 const ease = (p: number) => p * p * (3 - 2 * p);
@@ -65,6 +76,8 @@ export class SceneEngine {
   private alarmLight = new THREE.PointLight(0xff2040, 0, 40);
   private cleanup: (() => void)[] = [];
   page = "dash";
+  private hyper!: Hyper;
+  private run: { phase: Phase; t: number; next: number } | null = null;
   extras!: Extras;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -80,6 +93,7 @@ export class SceneEngine {
     this.composer.addPass(new OutputPass());
     this.build();
     this.extras = new Extras(this.scene, THEMES.nebula);
+    this.hyper = new Hyper(this.scene);
     this.bind(canvas);
     this.setTheme("nebula");
     this.loop();
@@ -222,6 +236,50 @@ export class SceneEngine {
     this.bloom.enabled = high;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 1.75 : 1));
     this.resize();
+  }
+
+  /** Keeps the scene in high gear for the whole run; null returns to the idle view. */
+  setRun(phase: Phase | null) {
+    if (!phase) {
+      this.run = null;
+      this.hyper.active = false;
+      return;
+    }
+    if (this.run?.phase === phase) return;
+    this.run = { phase, t: this.run?.t ?? 0, next: 0 };
+    this.shot = null;
+    this.hyper.active = phase !== "stopped" && phase !== "error";
+    this.hyper.setColor(PHASE_COLOR[phase]);
+    this.pulse();
+    if (phase === "sealed") {
+      this.stack();
+      this.burst(PHASE_COLOR.sealed, 340);
+    }
+    if (phase === "error") {
+      this.alarm = 1;
+      this.shake = 0.3;
+    }
+  }
+
+  /** Repeating effects, so long chain confirmations never leave the screen idle. */
+  private runBeat(dt: number) {
+    const r = this.run;
+    if (!r) return;
+    r.t += dt;
+    if ((r.next -= dt) > 0) return;
+    r.next = 2.4;
+    const color = PHASE_COLOR[r.phase];
+    if (r.phase === "buy" || r.phase === "sell") {
+      this.launch(r.phase === "buy" ? -7 : 0, r.phase === "buy" ? 0 : 7, color);
+      this.extras.stream(r.phase, 2.4);
+      this.pulse();
+    } else if (r.phase === "done") {
+      r.next = 0.55;
+      this.burst([0xffc940, 0x1dff8a, 0x2f9bff, 0xff4d74][Math.floor(Math.random() * 4)], 220, (Math.random() - 0.5) * 9);
+    } else if (r.phase === "arming" || r.phase === "approve" || r.phase === "confirm") {
+      r.next = 0.9;
+      this.pulse();
+    }
   }
 
   play(name: Shot, dur: number) {
@@ -421,6 +479,8 @@ export class SceneEngine {
     this.alarm = Math.max(0, this.alarm - dt * 0.2);
     this.alarmLight.intensity = this.alarm * 80 * (0.5 + 0.5 * Math.sin(t * 14));
     this.extras.update(t, dt, this.page === "dash" && !this.shot && innerWidth >= 1000);
+    this.runBeat(dt);
+    this.hyper.update(t, dt);
     this.director(dt);
     this.composer.render();
   };
@@ -428,7 +488,18 @@ export class SceneEngine {
   private director(dt: number) {
     const pos = new THREE.Vector3();
     const target = new THREE.Vector3();
-    if (this.shot) {
+    let roll = 0;
+    let fov = 46;
+    if (this.run) {
+      const hop = Math.floor(this.run.t / 3.4);
+      const [x, y, z, rz] = RUN_ANGLES[hop % RUN_ANGLES.length];
+      const drift = Math.sin(this.time * 0.6) * 0.9;
+      pos.set(x + drift, y, z);
+      if (innerWidth < innerHeight) pos.multiplyScalar(1.5);
+      roll = rz;
+      // short field-of-view kick each time the angle changes
+      fov = 52 + Math.max(0, 1 - (this.run.t % 3.4) * 1.6) * 16;
+    } else if (this.shot) {
       const s = this.shot;
       s.t += dt;
       const p = Math.min(s.t / s.dur, 1);
@@ -447,15 +518,17 @@ export class SceneEngine {
       const pitch = 0.12 + this.pitch;
       pos.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
     }
-    const k = this.shot ? Math.min(1, dt * 6) : Math.min(1, dt * 2.5);
+    const k = this.run ? Math.min(1, dt * 3.2) : this.shot ? Math.min(1, dt * 6) : Math.min(1, dt * 2.5);
     this.camera.position.lerp(pos, k);
     this.look.lerp(target, k);
     this.shake *= 0.95;
     this.camera.position.x += (Math.random() - 0.5) * this.shake;
     this.camera.position.y += (Math.random() - 0.5) * this.shake;
     this.camera.lookAt(this.look);
+    this.camera.rotateZ(roll);
+    this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 6);
     // push the reactor to the right of the hero copy on wide dashboard screens
-    const want = !this.shot && this.page === "dash" && innerWidth >= 1000 ? 0.23 : 0;
+    const want = !this.shot && !this.run && this.page === "dash" && innerWidth >= 1000 ? 0.23 : 0;
     this.offset += (want - this.offset) * Math.min(1, dt * 3);
     this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offset, 0, innerWidth, innerHeight);
   }

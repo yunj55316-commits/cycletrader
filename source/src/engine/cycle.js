@@ -270,6 +270,9 @@ async function runCycles() {
   const qIs0 = S.t0.toLowerCase() === qAddr.toLowerCase();
   const tokenIn0 = qIs0 ? qAddr : tAddr, tokenOut0 = qIs0 ? tAddr : qAddr; // buy: in=quote out=token
 
+  lockInputs(true);
+  cut('start', { cycles, amount: amtHuman });
+
   try {
     for (let c = 1; c <= cycles && S.running; c++) {
       $('stDone').textContent = `${c-1} / ${cycles}`;
@@ -332,10 +335,29 @@ async function runCycles() {
   S.running = false;
   $('stStatus').textContent = 'idle';
   $('btnStart').disabled = false; $('btnStop').disabled = true; $('btnSim').disabled = false;
+  lockInputs(false);
+}
+
+/* inputs are read on every cycle, so they are frozen while a run is in progress */
+function lockInputs(on) {
+  ['inRpc','inPk','inQuote','inToken','inPool','inAmount','inCycles','inSlip','btnLoad'].forEach(id => { $(id).disabled = on; });
 }
 
 /* ================= wiring ================= */
-$('btnLoad').onclick = () => loadPool().catch(e => { log('load error: ' + (e.reason||e.message||e), 'err'); toast('Load failed: ' + (e.reason||e.message||e).slice(0,80), 'err'); });
+$('btnLoad').onclick = async () => {
+  const btn = $('btnLoad');
+  btn.disabled = true; btn.textContent = 'Loading…';
+  $('btnStart').disabled = true;
+  try { await loadPool(); }
+  catch (e) {
+    const msg = String(e.reason || e.message || e);
+    log('load error: ' + msg, 'err');
+    toast('Load failed: ' + msg.slice(0, 80), 'err');
+  }
+  btn.disabled = false; btn.textContent = '◈ Load pool & verify router';
+};
+/* a changed wallet or market has to be loaded again before Start unlocks */
+['inRpc','inPk','inQuote','inToken','inPool'].forEach(id => $(id).addEventListener('input', () => { $('btnStart').disabled = true; }));
 $('btnStart').onclick = () => {
   if (S.running) return;
   const cycles = parseInt($('inCycles').value) || 1;
@@ -347,10 +369,10 @@ $('btnStart').onclick = () => {
     per: fmt(per, S.qDec) + ' ' + S.qSym, total: fmt(per * BigInt(cycles), S.qDec) + ' ' + S.qSym,
     confirm: runCycles } }));
 };
-$('btnStop').onclick = () => { S.running = false; toast('Stopping after this tx…'); };
+$('btnStop').onclick = () => { S.running = false; toast('Stopping after this cycle…'); };
 $('btnClear').onclick = () => { localStorage.removeItem('ct_hist'); renderHist(); toast('History cleared'); };
 ['inAmount','inCycles','inSlip'].forEach(id => $(id).addEventListener('input', () => { saveCfg(); estRefresh(); }));
 loadCfg();
 renderHist();
-log('CycleTrader ready — open the Engine page, load the pool, run cycles', 'dim');
+log('CycleTrader ready — open Engine, connect wallet & pool, run cycles', 'dim');
 }

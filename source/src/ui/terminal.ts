@@ -85,6 +85,7 @@ async function simulate() {
   const emit = (type: CutData["type"], extra: Partial<CutData> = {}) =>
     window.dispatchEvent(new CustomEvent("ct-cut", { detail: { type, sim: true, sym: "DEMO", quote: "QUOTE", cycles, amount, limit: "simulated", ...extra } }));
 
+  emit("start");
   simLog(`dry run of ${cycles} cycle(s). No wallet used, no transactions sent.`, "ok");
   for (let n = 1; n <= cycles && !abortSim; n++) {
     $("stDone").textContent = `${n - 1} / ${cycles}`;
