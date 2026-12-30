@@ -143,6 +143,7 @@ export default function ForgeCutscene() {
       <div className={`cutscene ${show.error ? "failed" : show.step}`} style={{ "--accent": net.color } as React.CSSProperties} hidden={hidden} role="dialog" aria-modal="true" aria-label="Coin launch">
         <canvas key={show.id} ref={canvas} aria-hidden="true" />
         <div className="cs-bars" aria-hidden="true" />
+        <Logo full className="cs-watermark" />
         <div key={`${show.id}-${show.step}`} className="cs-flash" aria-hidden="true" />
         {/* brand sting: plays over the first moment of every launch, never blocks clicks */}
         <div key={`sting-${show.id}`} className="cs-sting" aria-hidden="true">

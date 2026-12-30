@@ -16,8 +16,7 @@ function Home() {
       <header className="hero">
         <div className="hero-left">
           <div className="pill"><span className="pulse-dot" />SOL · BNB · ETH · BASE</div>
-          <h1 className="drip-title" aria-label="Crypto Junkie">Crypto<br />Junkie</h1>
-          <p className="tagline">Launch coins without logging off.</p>
+          <h1 className="drip-title"><span className="sr-only">Crypto Junkie: </span>Launch coins without logging off.</h1>
           <p className="sub">One Junkie launchpad for four chains. Your wallet signs, your keys stay with you, and every launch is rehearsed before it goes live.</p>
           <div className="hero-ctas">
             <button className="btn btn-primary big" data-page="create">🚀 Launch a coin</button>

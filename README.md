@@ -2,7 +2,7 @@
 
 `index.html` is the built, self-contained app. Open it or host it as a static page.
 
-**Exact logo file:** upload your original as `logo.jpg` (or `.png`, `.webp`) next to `index.html`. The hosted site then uses it everywhere, with no rebuild. Without it, the traced vector is shown.
+**Exact logo file:** upload your original as `logo.jpg` (or `.png`, `.webp`) next to `index.html`. The hosted site then uses it everywhere, with no rebuild. Without it, the built-in logo (`source/src/assets/brand.svg`) is shown.
 
 The source is in `source/`. To rebuild:
 
@@ -17,7 +17,7 @@ The source is in `source/`. To rebuild:
 - `src/ui/Intro.tsx`, `src/scene/IntroScene.ts`: 3D intro shown once per browser session (**Watch intro** replays it)
 - `src/ui/Home.tsx`, `src/ui/content.ts`, `src/junkie.css`: home page, intro copy and compact layout
 - `src/ui/ChainLogo.tsx`: SOL, BNB, ETH and Base emblems
-- `src/assets/`: artwork. `brand.svg` (full logo) and `mark.svg` (emblem) are a vector trace of the Crypto Junkie logo
+- `src/assets/`: artwork. `brand.svg` (full logo) and `mark.svg` (emblem) are the Crypto Junkie logo (Dr.Mox crown, teal shield, painted face). `og.png` is the link-preview image; the icons and loading-screen logo are embedded in `source/index.html`
 - `src/wallet/`: Junkie Wallet Kit (`kit.ts` logic, `ConnectKit.tsx` screen, `kit.css` colours)
 
 Use burner keys only. Token approvals are unlimited until revoked. Trading with yourself to create volume (wash trading) is illegal in many places.

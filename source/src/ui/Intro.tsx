@@ -93,6 +93,7 @@ export default function Intro() {
       <i className="intro-flash" key={`flash-${at}`} aria-hidden="true" />
       {at > 0 && !last && <b className="intro-shout" key={`shout-${at}`} aria-hidden="true">{slide.shout}</b>}
       <div className="intro-stage"><canvas ref={canvas} aria-hidden="true" />
+        {at > 0 && !last && <img className="intro-badge" src={BRAND} alt="Crypto Junkie" />}
         {(at === 0 || last) && (
           <div className="brand-reveal" key={at}>
             <img src={BRAND} alt="Crypto Junkie" />
