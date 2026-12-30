@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BRAND as logo } from "./brand";
+import { BRAND, MARK } from "./brand";
 import { CHAPTERS, IntroScene } from "../scene/IntroScene";
 import { HOW } from "./content";
 
-const SEEN = "cj_intro_v2";
+const SEEN = "cj_intro_v3";
 const SECONDS = [6, 7, 9, 8];
 
 const SLIDES: { shout: string; kicker: string; title: string; body: ReactNode }[] = [
@@ -45,7 +45,7 @@ export default function Intro() {
     const behind = document.querySelectorAll<HTMLElement>(".shell, .fx-switch");
     behind.forEach((el) => (el.inert = true));
     try {
-      scene.current = new IntroScene(canvas.current!, logo);
+      scene.current = new IntroScene(canvas.current!, MARK);
     } catch (e) {
       console.warn("WebGL unavailable", e);
     }
@@ -85,14 +85,20 @@ export default function Intro() {
   return (
     <div className="intro" role="dialog" aria-modal="true" aria-label="How Crypto Junkie works">
       <header>
-        <img src={logo} alt="" />
+        <img src={MARK} alt="" />
         <b>Crypto Junkie</b>
         {!last && <button onClick={() => setPaused(!paused)}>{paused ? "▶ Play" : "❚❚ Pause"}</button>}
         <button onClick={close}>Skip ✕</button>
       </header>
       <i className="intro-flash" key={`flash-${at}`} aria-hidden="true" />
-      <b className="intro-shout" key={`shout-${at}`} aria-hidden="true">{slide.shout}</b>
-      <div className="intro-stage"><canvas ref={canvas} aria-hidden="true" /></div>
+      {at > 0 && !last && <b className="intro-shout" key={`shout-${at}`} aria-hidden="true">{slide.shout}</b>}
+      <div className="intro-stage"><canvas ref={canvas} aria-hidden="true" />
+        {(at === 0 || last) && (
+          <div className="brand-reveal" key={at}>
+            <img src={BRAND} alt="Crypto Junkie" />
+          </div>
+        )}
+      </div>
       <div className="intro-copy" key={at} aria-live="polite">
         <small>{slide.kicker}</small>
         <h2>{slide.title}</h2>

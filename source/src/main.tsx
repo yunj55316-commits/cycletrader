@@ -6,9 +6,10 @@ import "./portal.css";
 import "./junkie.css";
 import "./wallet/kit.css";
 import App from "./App";
+import { loadBrand } from "./ui/brand";
 
-createRoot(document.getElementById("root")!).render(
+void loadBrand().finally(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
   </StrictMode>
-);
+));

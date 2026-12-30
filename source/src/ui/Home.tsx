@@ -16,7 +16,7 @@ function Home() {
       <header className="hero">
         <div className="hero-left">
           <div className="pill"><span className="pulse-dot" />SOL · BNB · ETH · BASE</div>
-          <h1 className="drip-title">Crypto<br />Junkie</h1>
+          <h1 className="drip-title" aria-label="Crypto Junkie">Crypto<br />Junkie</h1>
           <p className="tagline">Launch coins without logging off.</p>
           <p className="sub">One Junkie launchpad for four chains. Your wallet signs, your keys stay with you, and every launch is rehearsed before it goes live.</p>
           <div className="hero-ctas">
@@ -26,6 +26,9 @@ function Home() {
           </div>
         </div>
         <div className="hero-right">
+          <div className="hero-brand">
+            <Logo full className="hero-logo" />
+          </div>
           <div className="scene-overlay">
             <div className="s-tag" id="stSym">TOKEN</div>
             <div className="s-tag dim" id="stPrice">$—</div>

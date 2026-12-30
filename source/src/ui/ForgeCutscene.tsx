@@ -5,6 +5,7 @@ import type { LaunchStep } from "../launch/types";
 import type { ForgeEvent } from "./forgeEvents";
 import { playSound } from "./sound";
 import ChainLogo from "./ChainLogo";
+import Logo from "./Logo";
 
 type Start = Extract<ForgeEvent, { type: "start" }>;
 type Line = { at: string; text: string; kind: "" | "step" | "ok" | "err" };
@@ -143,7 +144,14 @@ export default function ForgeCutscene() {
         <canvas key={show.id} ref={canvas} aria-hidden="true" />
         <div className="cs-bars" aria-hidden="true" />
         <div key={`${show.id}-${show.step}`} className="cs-flash" aria-hidden="true" />
+        {/* brand sting: plays over the first moment of every launch, never blocks clicks */}
+        <div key={`sting-${show.id}`} className="cs-sting" aria-hidden="true">
+          <Logo full />
+          <small>presents ${show.symbol}</small>
+        </div>
+        {done && !show.error && <Logo full className="cs-stamp" />}
         <header>
+          <Logo className="cs-logo" />
           <span className={`cs-badge ${show.preview ? "preview" : ""}`}>{show.preview ? "PREVIEW · NOTHING IS SENT" : `LIVE · ${net.chain.toUpperCase()} MAINNET`}</span>
           <span className="cs-venue"><ChainLogo id={show.network} />{net.venue} · powered by {net.engine}</span>
           <button onClick={over ? close : () => setHidden(true)}>{over ? "Close ✕" : "Hide ⤡"}</button>

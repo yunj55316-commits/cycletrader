@@ -99,7 +99,7 @@ function Panels() {
 
 </main>
 
-<footer>Crypto Junkie · client-side execution · Base · Solana · BNB Chain · Ethereum · <span className="dim">burner keys only</span></footer>
+<footer><Logo className="foot-logo" />Crypto Junkie · client-side execution · Base · Solana · BNB Chain · Ethereum · <span className="dim">burner keys only</span></footer>
 
     </div>
 <div className="toasts" id="toasts"></div>

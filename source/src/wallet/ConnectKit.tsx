@@ -54,7 +54,7 @@ export default function ConnectKit() {
     <div className="kit-veil" onClick={(e) => e.target === e.currentTarget && closeKit()}>
       <div className="kit" role="dialog" aria-modal="true" aria-label="Junkie Wallet" tabIndex={-1} ref={box}>
         <button type="button" className="kit-x" aria-label="Close" onClick={closeKit}>✕</button>
-        <Logo className="kit-logo" />
+        <Logo full className="kit-logo" />
         <h2>Junkie Wallet</h2>
         <p className="kit-note">With a connected wallet, <b>you approve every transaction</b> yourself. We never see your key.</p>
         <div className="kit-tabs" role="tablist">{tab("evm", "Base · ETH · BNB")}{tab("sol", "Solana")}</div>

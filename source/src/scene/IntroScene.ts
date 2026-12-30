@@ -92,10 +92,16 @@ export class IntroScene {
     // medallion with the brand logo on both faces
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.25, 0.36, 64).rotateX(Math.PI / 2), glow(INK, 0.6));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.16, 16, 80), glow(LIME));
-    const tex = new THREE.TextureLoader().load(logo);
+    // the art keeps its own proportions inside a square of the medallion's size
+    const tex = new THREE.TextureLoader().load(logo, (map) => {
+      const { width, height } = map.image as HTMLImageElement;
+      const max = Math.max(width, height);
+      front.scale.set(width / max, height / max, 1);
+      back.scale.copy(front.scale);
+    });
     tex.colorSpace = THREE.SRGBColorSpace;
     const art = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 4.1), art);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 3.9), art);
     front.position.z = 0.2;
     const back = front.clone();
     back.position.z = -0.2;
@@ -183,7 +189,7 @@ export class IntroScene {
     };
 
     // medallion: centre stage, then the hub of the chains, then out of the way, then the finale
-    const heroScale = [1.15, 0.6, 0, 0, 1][c] * fit;
+    const heroScale = [0, 0.6, 0, 0, 0][c] * fit;
     ease(this.hero, 0, c === 4 ? 0.7 * fit : 0, 0, heroScale);
     this.hero.rotation.y = Math.sin(t * 0.9) * 0.4 + this.pointer.x * 0.6 + (c === 0 ? Math.max(0, 1 - this.since / 1.6) ** 2 * Math.PI * 4 : 0);
     this.hero.rotation.x = this.pointer.y * 0.3;

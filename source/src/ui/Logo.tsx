@@ -1,5 +1,6 @@
-import { BRAND } from "./brand";
+import { BRAND, MARK } from "./brand";
 
-export default function Logo({ className = "" }: { className?: string }) {
-  return <img className={className} src={BRAND} alt="Crypto Junkie" />;
+/** `full` includes the wordmark; without it only the emblem is drawn. */
+export default function Logo({ className = "", full = false }: { className?: string; full?: boolean }) {
+  return <img className={className} src={full ? BRAND : MARK} alt="Crypto Junkie" />;
 }

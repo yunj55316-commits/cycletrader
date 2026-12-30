@@ -83,7 +83,10 @@ export class JunkieScene {
 
   /** The brand logo, stacked in dimmed layers so it reads as a thick 3D badge. */
   private buildBadge(logo: string) {
-    const map = new THREE.TextureLoader().load(logo);
+    const map = new THREE.TextureLoader().load(logo, (tex) => {
+      const { width, height } = tex.image as HTMLImageElement;
+      this.badge.children.forEach((layer) => (layer.scale.x = width / height));
+    });
     map.colorSpace = THREE.SRGBColorSpace;
     const plane = new THREE.PlaneGeometry(5.9, 5.9);
     for (let i = 9; i >= 0; i--) {
@@ -180,6 +183,7 @@ export class JunkieScene {
     const halfW = halfH * this.camera.aspect;
     const size = dash ? (wide ? Math.min(0.85, halfW / 8) : Math.min(0.55, halfW / 5)) : 0.8;
     const goal = new THREE.Vector3(dash && wide ? halfW * 0.48 : 0, dash ? (wide ? 0.2 : 1.1) + (scrollY / innerHeight) * halfH * 2 : 0, dash ? 0 : -8);
+    this.badge.visible = !dash;
     this.badge.position.lerp(goal, 0.06);
     this.badge.scale.setScalar(THREE.MathUtils.lerp(this.badge.scale.x, size, 0.06));
     this.badge.rotation.y = Math.sin(t * 0.6) * 0.28 + this.pointer.x * 0.5;
