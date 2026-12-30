@@ -3,13 +3,15 @@ import { Extras } from "./Extras";
 import { Hyper } from "./Hyper";
 import { CoinField, Sky, paintCoin, windowTexture } from "./Cyber";
 import type { Phase } from "../ui/runState";
+import { World } from "./World";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 export type Theme = "cyber" | "nebula" | "sunset" | "matrix";
-export type Shot = "intro" | "load" | "approve" | "buy" | "sell" | "cycle" | "done" | "stopped" | "error";
+export type Shot = "intro" | "load" | "approve" | "buy" | "sell" | "cycle" | "done" | "stopped" | "error" | "launch";
 
 // bg = fog, a/b/c = neon accents (coins, towers, rings), top/mid/low = sky gradient
 export const THEMES: Record<Theme, { bg: number; a: number; b: number; c: number; top: number; mid: number; low: number }> = {
@@ -30,6 +32,7 @@ const PATHS: Record<Shot, Key[]> = {
   done: [[0, 0, -1.5, 6, 0, 0, 0], [0.5, 8, 7, 12, 0, 0, -2], [1, -4, 9, 15, 0, 0, -2]],
   stopped: [[0, 2, 1, 6, 0, 0, 0], [1, 0, 3, 11, 0, 0, 0]],
   error: [[0, 0, 0.3, 4.2, 0, 0, 0], [1, 1.6, 0.2, 5, 0, 0, 0]],
+  launch: [[0, 0, -1, 9, 0, 0, 0], [0.3, 4.5, -2, 9, 0, 0.5, 0], [0.62, 6, 1, 13, 0, 5, 0], [1, -4, 0, 19, 0, 21, 0]],
 };
 
 // camera angles the director hops between during a run: position, roll
@@ -85,6 +88,9 @@ export class SceneEngine {
   private symbol = "5K";
   private run: { phase: Phase; t: number; next: number } | null = null;
   extras!: Extras;
+  private world!: World;
+  private logo: HTMLImageElement | null = null;
+  private logoRequest = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -102,6 +108,12 @@ export class SceneEngine {
     this.hyper = new Hyper(this.scene);
     this.bind(canvas);
     this.sky = new Sky(this.scene);
+    this.world = new World(this.scene);
+    // soft studio reflections so the metal reads as metal
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.45;
+    pmrem.dispose();
     this.field = new CoinField(this.scene);
     this.setTheme("cyber");
     // repaint once the web font is ready so coin lettering matches the UI
@@ -197,15 +209,58 @@ export class SceneEngine {
 
   setSymbol(sym: string) {
     this.symbol = sym;
-    const tex = paintCoin(sym.slice(0, 5).toUpperCase(), THEMES[this.theme].a, "BASE · V3");
+    const tex = this.logo ? this.paintLogo(this.logo) : paintCoin(sym.slice(0, 5).toUpperCase(), THEMES[this.theme].a, "BASE · V3");
+    this.faces[0]?.map?.dispose();
     for (const f of this.faces) {
-      f.map?.dispose();
       f.map = tex;
       f.emissive.setHex(0xffffff);
       f.emissiveMap = tex;
       f.emissiveIntensity = 0.45;
       f.needsUpdate = true;
     }
+    this.world?.setBadge(tex);
+  }
+
+  /** Puts an uploaded logo on the coin and rocket; null restores the ticker face. */
+  setLogo(url: string | null) {
+    const request = ++this.logoRequest;
+    if (!url) {
+      if (!this.logo) return;
+      this.logo = null;
+      return this.setSymbol(this.symbol);
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (request !== this.logoRequest) return;
+      this.logo = img;
+      this.setSymbol(this.symbol);
+      this.pulse();
+    };
+    img.src = url;
+  }
+
+  private paintLogo(img: HTMLImageElement) {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 512;
+    const g = cv.getContext("2d")!;
+    g.fillStyle = "#" + THEMES[this.theme].a.toString(16).padStart(6, "0");
+    g.fillRect(0, 0, 512, 512);
+    g.beginPath();
+    g.arc(256, 256, 216, 0, 7);
+    g.clip();
+    g.fillStyle = "#17042f";
+    g.fillRect(0, 0, 512, 512);
+    const w = img.naturalWidth || 512;
+    const h = img.naturalHeight || 512;
+    const k = 432 / Math.min(w, h);
+    g.drawImage(img, 256 - (w * k) / 2, 256 - (h * k) / 2, w * k, h * k);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  setRain(on: boolean) {
+    this.world.setRain(on);
   }
 
   setTheme(t: Theme) {
@@ -221,6 +276,7 @@ export class SceneEngine {
     this.extras.setPalette(c);
     this.sky.setColors(c);
     this.field.setColors(c);
+    this.world.setColors(c);
     this.setSymbol(this.symbol);
     const tint = new THREE.Color();
     for (let i = 0; i < this.city.count; i++) this.city.setColorAt(i, tint.setHex([c.a, c.b, c.a, c.c, c.top, c.mid][i % 6]));
@@ -229,6 +285,7 @@ export class SceneEngine {
 
   setQuality(high: boolean) {
     this.bloom.enabled = high;
+    this.world.setMirror(high && innerWidth > 800);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 1.75 : 1));
     this.resize();
   }
@@ -243,6 +300,7 @@ export class SceneEngine {
     if (this.run?.phase === phase) return;
     this.run = { phase, t: this.run?.t ?? 0, next: 0 };
     this.shot = null;
+    this.world.abort();
     this.hyper.active = phase !== "stopped" && phase !== "error";
     this.hyper.setColor(PHASE_COLOR[phase]);
     this.pulse();
@@ -279,6 +337,12 @@ export class SceneEngine {
 
   play(name: Shot, dur: number) {
     this.shot = { name, t: 0, dur };
+    this.world.abort();
+    if (name === "launch") {
+      this.world.launch(dur);
+      this.burst(THEMES[this.theme].c, 300);
+      this.shake = 0.22;
+    }
     const c = THEMES[this.theme];
     if (name === "buy") {
       this.launch(-7, 0, c.b);
@@ -303,6 +367,7 @@ export class SceneEngine {
   endShot() {
     if (!this.shot) return;
     this.shot = null;
+    this.world.abort();
     this.yaw = this.pitch = 0;
   }
 
@@ -478,6 +543,8 @@ export class SceneEngine {
     this.hyper.update(t, dt);
     this.director(dt);
     this.field.update(t, this.boost);
+    this.world.update(t, dt);
+    this.coin.visible = !this.world.flying;
     this.sky.update(t, this.camera);
     this.composer.render();
   };
@@ -533,6 +600,7 @@ export class SceneEngine {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.cleanup.forEach((f) => f());
+    this.world.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }

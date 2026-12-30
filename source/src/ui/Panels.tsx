@@ -1,5 +1,10 @@
 import { memo } from "react";
 import EnginePage from "./EnginePage";
+import CreatePage from "./CreatePage";
+import LaunchesPage from "./LaunchesPage";
+import ToolsPage from "./ToolsPage";
+import DashDeck from "./DashDeck";
+import Ticker from "./Ticker";
 
 // Static markup: the cycle engine updates these nodes by id, so this never re-renders.
 function Panels() {
@@ -14,12 +19,17 @@ function Panels() {
     <div className="brand"><span className="brand-dot"></span>Cycle<b>Trader</b></div>
     <div className="nav-links">
       <a href="#" data-page="dash" className="nav-link active">Dashboard</a>
+      <a href="#" data-page="create" className="nav-link">✦ Create coin</a>
       <a href="#" data-page="engine" className="nav-link">Engine</a>
+      <a href="#" data-page="launches" className="nav-link">Launches</a>
       <a href="#" data-page="analytics" className="nav-link">Analytics</a>
+      <a href="#" data-page="tools" className="nav-link">Tools</a>
       <a href="#" data-page="docs" className="nav-link">Docs</a>
     </div>
+    <button type="button" className="kbtn" onClick={() => window.dispatchEvent(new CustomEvent("ct-menu"))} title="Command menu">⌘K</button>
     <button type="button" className="wallet-chip" id="walletChip" data-setup="" title="Wallet & pool"><span className="dot"></span>Wallet not loaded</button>
   </div>
+  <Ticker />
 </nav>
 
 <main className="pages">
@@ -28,12 +38,12 @@ function Panels() {
   <section className="page active" id="page-dash">
     <header className="hero">
       <div className="hero-left">
-        <div className="pill"><span className="pulse-dot"></span>LIVE ON BASE MAINNET · PANCAKESWAP V3</div>
-        <h1>Liquidity cycles,<br /><span className="grad">on one screen.</span></h1>
-        <p className="sub">Cycle engine for concentrated-liquidity pools. Low-gas execution, browser-only keys and live 3D feedback on every trade.</p>
+        <div className="pill"><span className="pulse-dot"></span>LIVE ON BASE MAINNET · ZORA + PANCAKESWAP V3</div>
+        <h1>Forge coins.<br /><span className="grad">Run cycles.</span></h1>
+        <p className="sub">Launch a Zora coin with your own logo and dev buy, or run the pool engine. Keys stay in your browser, with live 3D feedback.</p>
         <div className="hero-ctas">
-          <button className="btn btn-primary big" data-page="engine">Launch Engine <span className="arr">→</span></button>
-          <button className="btn btn-ghost big" data-page="docs">How it works</button>
+          <button className="btn btn-primary big" data-page="create">Create a coin <span className="arr">→</span></button>
+          <button className="btn btn-ghost big" data-page="engine">Cycle engine</button>
         </div>
         <div className="kpi-row">
           <div className="kpi"><b id="kPrice">—</b><label>Pool price</label></div>
@@ -49,7 +59,12 @@ function Panels() {
         </div>
       </div>
     </header>
+    <DashDeck />
   </section>
+
+  <CreatePage />
+  <LaunchesPage />
+  <ToolsPage />
 
   <EnginePage />
 
@@ -84,12 +99,19 @@ function Panels() {
   <section className="page" id="page-docs">
     <div className="page-head">
       <h1>How it <span className="grad">works</span></h1>
-      <p>Three steps. Zero servers. Keys never leave the page.</p>
+      <p>Keys never leave the page.</p>
     </div>
     <div className="steps">
       <div className="card glass step"><div className="stepnum">1</div><h3>Load the pool</h3><p>Open Wallet &amp; Pool and paste the pool address and token pair. The app reads slot0 price, in-range liquidity, and verifies the PancakeSwap V3 router against the pool's factory automatically.</p></div>
       <div className="card glass step"><div className="stepnum">2</div><h3>Set your cycle</h3><p>Choose amount (default 5000 tokens), number of cycles, and slippage. Approvals are sent automatically — infinite allowance, one-time per token.</p></div>
       <div className="card glass step"><div className="stepnum">3</div><h3>Run</h3><p>Each cycle buys exactly your amount (exactOutputSingle), then sells it back (exactInputSingle) with minimum-fee EIP-1559 gas on Base. The cutscene stays up until the last cycle ends; press Esc to drop back to the console.</p></div>
+    </div>
+    <div className="card glass forge-doc">
+      <h2><span className="ic">🪙</span> Creating a coin</h2>
+      <p>1. Upload a logo (and optional media), fill in name and ticker, paste a Pinata JWT.<br />
+         2. The files and metadata JSON are pinned to IPFS from your browser.<br />
+         3. An exact-amount approval of the paired token is sent to Zora's buy hook (only if there is a dev buy).<br />
+         4. The launch is simulated, then sent to the Zora factory. The coin, its Uniswap V4 pool and your dev buy are created in one transaction.</p>
     </div>
     <div className="card glass warn-card">
       <h2><span className="ic">⚠</span> Safety</h2>
@@ -101,7 +123,7 @@ function Panels() {
 
 </main>
 
-<footer>CycleTrader · client-side execution · PancakeSwap V3 · Base mainnet · <span className="dim">burner keys only</span></footer>
+<footer>CycleTrader · client-side execution · Zora factory · PancakeSwap V3 · Base mainnet · <span className="dim">burner keys only</span></footer>
 
     </div>
 <div className="toasts" id="toasts"></div>

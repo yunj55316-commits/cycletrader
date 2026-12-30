@@ -5,11 +5,11 @@ import { playSound } from "./sound";
 import Theater from "./Theater";
 import { isOver, reduceRun, RUN_EVENTS, type Run } from "./runState";
 
-type Prefs = { theme: Theme; cuts: boolean; sound: boolean; high: boolean };
+type Prefs = { theme: Theme; cuts: boolean; sound: boolean; high: boolean; rain: boolean };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function loadPrefs(): Prefs {
-  const base: Prefs = { theme: "cyber", cuts: !reduced(), sound: false, high: innerWidth > 800 };
+  const base: Prefs = { theme: "cyber", cuts: !reduced(), sound: false, high: innerWidth > 800, rain: false };
   try {
     const saved = localStorage.getItem("ct_view2");
     if (saved) return { ...base, ...JSON.parse(saved) };
@@ -61,7 +61,10 @@ export default function Stage() {
     }
     // real and simulated runs are shown by the persistent theater, not by timed scenes
     if (!force && RUN_EVENTS.includes(data.type)) {
-      if (data.type === "start") setMinimized(false);
+      if (data.type === "start") {
+        setMinimized(false);
+        engine.current?.setLogo(null);
+      }
       setCut(null);
       setRun((prev) => reduceRun(prev, data));
       if (data.sym && !data.sim) engine.current?.setSymbol(data.sym);
@@ -96,11 +99,17 @@ export default function Stage() {
       end();
       setMinimized(true);
     };
+    const onLogo = (e: Event) => engine.current?.setLogo((e as CustomEvent<string>).detail);
+    const onPreview = () => show({ type: "launch", sym: "DEMO", quote: "QUOTE", message: "preview only", amount: "0" }, true);
+    addEventListener("ct-logo", onLogo);
+    addEventListener("ct-preview", onPreview);
     addEventListener("ct-cut", onCut);
     addEventListener("ct-page", onPage);
     addEventListener("keydown", onKey);
     show({ type: "intro" });
     return () => {
+      removeEventListener("ct-logo", onLogo);
+      removeEventListener("ct-preview", onPreview);
       removeEventListener("ct-cut", onCut);
       removeEventListener("ct-page", onPage);
       removeEventListener("keydown", onKey);
@@ -112,6 +121,7 @@ export default function Stage() {
   useEffect(() => {
     engine.current?.setTheme(prefs.theme);
     engine.current?.setQuality(prefs.high);
+    engine.current?.setRain(prefs.rain);
     document.documentElement.dataset.theme = prefs.theme;
     localStorage.setItem("ct_view2", JSON.stringify(prefs));
   }, [prefs]);
@@ -143,7 +153,7 @@ export default function Stage() {
     document.getElementById("btnStop")!.click();
     setRun((r) => r && { ...r, stopping: true });
   };
-  const previews: Shot[] = ["intro", "load", "buy", "sell", "cycle", "done", "error"];
+  const previews: Shot[] = ["intro", "load", "buy", "sell", "cycle", "done", "launch", "error"];
 
   return (
     <>
@@ -164,6 +174,7 @@ export default function Stage() {
               <button className={prefs.cuts ? "on" : ""} onClick={() => set({ cuts: !prefs.cuts })}>Cutscenes</button>
               <button className={prefs.sound ? "on" : ""} onClick={() => set({ sound: !prefs.sound })}>Sound</button>
               <button className={prefs.high ? "on" : ""} onClick={() => set({ high: !prefs.high })}>Bloom HD</button>
+              <button className={prefs.rain ? "on" : ""} onClick={() => set({ rain: !prefs.rain })}>Rain</button>
             </div>
             <h4>Preview scenes (visual only, no trades)</h4>
             <div className="seg wrap">

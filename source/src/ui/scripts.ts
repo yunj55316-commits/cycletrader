@@ -20,6 +20,7 @@ export function buildCut(d: CutData): Cut {
     case "cycle": return { shot: "cycle", dur: 3.5, chapter: `CYCLE ${n}`, title: "CYCLE SEALED", line: "Both legs confirmed. A new block drops into the vault.", boxes: [["Completed", n], ["Pair", pair]] };
     case "done": return { shot: "done", dur: 6, chapter: "FINALE", title: "RUN COMPLETE", line: "All cycles finished. Check Analytics for the record.", boxes: [["Cycles", String(d.cycles)], ["Pair", pair]] };
     case "stopped": return { shot: "stopped", dur: 4, chapter: "FINALE", title: "ENGINE HALTED", line: "Stopped on your command.", boxes: [["Pair", pair]] };
+    case "launch": return { shot: "launch", dur: 8, chapter: "LIFT-OFF", title: `$${d.sym ?? "COIN"} IS LIVE`, line: "The launch transaction is confirmed. Your coin is trading on Base.", boxes: [["Coin", short(d.message)], ["Paired with", d.quote ?? "—"], ["Dev buy received", d.amount ?? "0"]] };
     default: return { shot: "error", dur: 7, chapter: "ALERT", title: "SYSTEM FAULT", line: d.message ?? "Unknown error", boxes: [["Action", "Check console and balances"]] };
   }
 }
