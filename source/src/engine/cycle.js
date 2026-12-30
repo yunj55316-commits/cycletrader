@@ -28,16 +28,23 @@ const S = { provider:null, wallet:null, pool:null, sqrtP:0n, L:0n, qDec:18, tDec
             qSym:'QUOTE', tSym:'TOKEN', quoteIs0:true, running:false, t0:null, t1:null };
 
 /* ================= router (pages) ================= */
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(s => s.classList.toggle('active', s.id === 'page-' + p));
+  document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.page === p));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.dispatchEvent(new CustomEvent('ct-page', { detail: p }));
+}
+const pageFromHash = () => { const p = location.hash.slice(1); return /^[a-z]+$/.test(p) && $('page-' + p) ? p : 'dash'; };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-page]');
   if (!el) return;
   e.preventDefault();
   const p = el.dataset.page;
-  document.querySelectorAll('.page').forEach(s => s.classList.toggle('active', s.id === 'page-' + p));
-  document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.page === p));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  window.dispatchEvent(new CustomEvent('ct-page', { detail: p }));
+  if (p !== pageFromHash()) history.pushState(null, '', p === 'dash' ? location.pathname + location.search : '#' + p);
+  showPage(p);
 });
+window.addEventListener('popstate', () => showPage(pageFromHash()));
+if (pageFromHash() !== 'dash') showPage(pageFromHash());
 
 /* ================= toasts ================= */
 function toast(msg, cls='') {
@@ -112,6 +119,14 @@ function loadCfg() {
 }
 
 /* ================= load pool ================= */
+async function refreshPool(poolAddr) {
+  const [raw, L] = await Promise.all([
+    S.provider.call({ to: poolAddr, data: '0x3850c7bd' }), // slot0
+    new ethers.Contract(poolAddr, POOL_ABI, S.provider).liquidity()]);
+  S.sqrtP = BigInt('0x' + raw.slice(2, 66));
+  S.L = L.toBigInt();
+}
+
 async function loadPool() {
   saveCfg();
   const rpc = $('inRpc').value.trim();
@@ -141,8 +156,7 @@ async function loadPool() {
   setChip('chipPair', `Pair: ${S.qSym}/${S.tSym} · fee ${FEE/10000}%`, 'ok');
 
   // slot0 raw (fork-safe, hex must carry 0x prefix for BigInt)
-  const raw = await S.provider.call({ to: poolAddr, data: '0x3850c7bd' });
-  S.sqrtP = BigInt('0x' + raw.slice(2, 66));
+  await refreshPool(poolAddr);
   const price = Number(S.sqrtP) / 2**96; const hprice = price * price;   // token1 per token0 (raw)
   const human = hprice * 10 ** (S.qDec - S.tDec);                        // TOKEN per QUOTE
   const shown = human < 0.0001 ? human.toExponential(2) : human.toFixed(6);
@@ -152,7 +166,12 @@ async function loadPool() {
   $('stSym').textContent = S.tSym.slice(0, 6).toUpperCase();
 
   // wallet
-  const pk = $('inPk').value.trim();
+  let pk = $('inPk').value.trim();
+  if (/^[0-9a-fA-F]{64}$/.test(pk)) pk = '0x' + pk;
+  S.wallet = null;
+  $('walletChip').innerHTML = '<span class="dot"></span>Console key';
+  $('walletChip').classList.remove('on');
+  if (pk && !/^0x[0-9a-fA-F]{64}$/.test(pk)) throw new Error('That private key is not valid (64 hex characters)');
   if (pk) {
     S.wallet = new ethers.Wallet(pk, S.provider);
     $('walletChip').innerHTML = '<span class="dot"></span>' + S.wallet.address.slice(0,8) + '…' + S.wallet.address.slice(-6);
@@ -166,7 +185,12 @@ async function loadPool() {
     log('quote token is not token0 of this pool: swap direction and estimates would be wrong, start locked', 'err');
     toast('Unsupported token order — start locked', 'err');
   }
-  $('btnStart').disabled = !pk || !routerOk || !S.quoteIs0;
+  const tokenOk = (S.quoteIs0 ? t1 : t0).toLowerCase() === $('inToken').value.trim().toLowerCase();
+  if (S.quoteIs0 && !tokenOk) {
+    log('trade token is not the other token of this pool, start locked', 'err');
+    toast('Trade token does not match the pool — start locked', 'err');
+  }
+  $('btnStart').disabled = !pk || !routerOk || !S.quoteIs0 || !tokenOk;
   cut('load', { routerOk, price: shown, liquidity: compact(S.L) });
   toast(`Pool loaded — ${S.tSym}/${S.qSym}`, 'ok');
   log(`pool loaded · L=${compact(S.L)} · ${pk?'wallet ready':'no key yet'}`, 'ok');
@@ -185,15 +209,33 @@ async function refreshBalances() {
 }
 
 /* ================= estimates ================= */
-function amountRaw() { return ethers.utils.parseUnits($('inAmount').value.trim() || '0', S.tDec).toBigInt(); }
+const amountText = () => $('inAmount').value.trim().replace(/,/g, '');
+function amountRaw() {
+  try { const v = ethers.utils.parseUnits(amountText() || '0', S.tDec).toBigInt(); return v > 0n ? v : 0n; }
+  catch (e) { return 0n; }
+}
+/* blank means the default; 0% is a real choice and stays 0 */
+function readSettings() {
+  const c = $('inCycles').value.trim(), s = $('inSlip').value.trim();
+  const cycles = c === '' ? 1 : Number(c), slip = s === '' ? 2 : Number(s);
+  const error = !amountRaw() ? 'Amount must be a number above zero'
+    : !Number.isInteger(cycles) || cycles < 1 || cycles > 500 ? 'Cycles must be a whole number from 1 to 500'
+    : !(slip >= 0 && slip <= 50) ? 'Slippage must be between 0 and 50%'
+    : S.sqrtP && S.L && amountRaw() * Q96 / S.L >= S.sqrtP ? 'Amount is larger than the pool can fill'
+    : '';
+  return { cycles, slip, error };
+}
 function estRefresh() {
-  if (!S.sqrtP || !S.L) return;
+  const clear = () => { ['stBuy','stSell','stNet'].forEach(id => { $(id).textContent = '—'; }); $('stTotal').textContent = 'Est. total cost: —'; };
+  if (!S.sqrtP || !S.L) return clear();
+  const { cycles, error } = readSettings();
+  if (error) { clear(); $('stTotal').textContent = error; return; }
   const a = amountRaw();
-  if (!a) return;
   const buy = inForOutY(a), sell = outXForInY(a);
   $('stBuy').textContent = fmt(buy, S.qDec) + ' ' + S.qSym;
   $('stSell').textContent = fmt(sell, S.qDec) + ' ' + S.qSym;
   $('stNet').textContent = '−' + fmt(buy - sell, S.qDec) + ' ' + S.qSym;
+  $('stTotal').textContent = `Est. total cost: ${fmt((buy - sell) * BigInt(cycles), S.qDec)} ${S.qSym} + gas`;
 }
 function fmt(v, dec) {
   const n = Number(v) / 10 ** dec;
@@ -239,6 +281,7 @@ function renderHist() {
       <td><a href="https://basescan.org/tx/${r.buyTx}" target="_blank">buy</a> · <a href="https://basescan.org/tx/${r.sellTx}" target="_blank">sell</a></td>`;
     tb.appendChild(tr);
   });
+  if (!h.length) tb.innerHTML = '<tr><td colspan="6" class="empty-row">No cycles yet. Runs from the Console show up here.</td></tr>';
   const sum = k => h.reduce((a, r) => a + (parseFloat(r[k]) || 0), 0);
   countTo($('aCycles'), h.length);
   countTo($('aVol'), sum('amountTokens'));
@@ -246,7 +289,7 @@ function renderHist() {
   countTo($('aTxs'), h.length * 2);
 }
 function countTo(el, val) {
-  const from = parseFloat(el.textContent) || 0, t0 = performance.now();
+  const from = parseFloat(el.textContent.replace(/,/g, '')) || 0, t0 = performance.now();
   (function step() {
     const p = Math.min(1, (performance.now() - t0) / 600);
     el.textContent = (from + (val - from) * (1 - Math.pow(1 - p, 3))).toLocaleString('en-US', {maximumFractionDigits: 2});
@@ -257,10 +300,10 @@ function countTo(el, val) {
 /* ================= engine ================= */
 async function runCycles() {
   if (S.running) return;
-  const cycles = parseInt($('inCycles').value) || 1;
-  const slip = parseFloat($('inSlip').value) || 2;
+  const { cycles, slip, error } = readSettings();
+  if (error) { toast(error, 'err'); return; }
   const qAddr = $('inQuote').value.trim(), tAddr = $('inToken').value.trim();
-  const amtHuman = $('inAmount').value.trim();
+  const amtHuman = amountText();
   S.running = true;
   $('btnStart').disabled = true; $('btnStop').disabled = false; $('btnSim').disabled = true;
   $('stStatus').textContent = 'running';
@@ -277,6 +320,12 @@ async function runCycles() {
     for (let c = 1; c <= cycles && S.running; c++) {
       $('stDone').textContent = `${c-1} / ${cycles}`;
       $('bar').style.width = ((c-1)/cycles*100) + '%';
+      // the price may have moved since the pool was loaded or since the last cycle
+      await refreshPool($('inPool').value.trim());
+      if (!S.running) break;
+      const { error: stale } = readSettings();
+      if (stale) throw new Error(stale);
+      estRefresh();
       const a = amountRaw();
       const cap = inForOutY(a) * BigInt(Math.round((1 + slip/100) * 1000)) / 1000n;
       const estCost = fmt(cap, S.qDec);
@@ -360,17 +409,23 @@ $('btnLoad').onclick = async () => {
 ['inRpc','inPk','inQuote','inToken','inPool'].forEach(id => $(id).addEventListener('input', () => { $('btnStart').disabled = true; }));
 $('btnStart').onclick = () => {
   if (S.running) return;
-  const cycles = parseInt($('inCycles').value) || 1;
+  const { cycles, slip, error } = readSettings();
+  if (error) { toast(error, 'err'); log(error, 'err'); return; }
   const a = amountRaw();
   const per = inForOutY(a) - outXForInY(a);
   window.dispatchEvent(new CustomEvent('ct-confirm', { detail: {
     pair: S.tSym + ' / ' + S.qSym, amount: $('inAmount').value.trim() + ' ' + S.tSym, cycles,
-    slip: (parseFloat($('inSlip').value) || 2) + '%',
+    slip: slip + '%',
     per: fmt(per, S.qDec) + ' ' + S.qSym, total: fmt(per * BigInt(cycles), S.qDec) + ' ' + S.qSym,
     confirm: runCycles } }));
 };
-$('btnStop').onclick = () => { S.running = false; toast('Stopping after this cycle…'); };
-$('btnClear').onclick = () => { localStorage.removeItem('ct_hist'); renderHist(); toast('History cleared'); };
+$('btnStop').onclick = () => {
+  if (!S.running) return; // the simulator has its own handler
+  S.running = false;
+  $('btnStop').disabled = true;
+  toast('Stopping after this cycle…');
+};
+$('btnClear').onclick = () => { if (!confirm('Delete the local cycle history?')) return; localStorage.removeItem('ct_hist'); renderHist(); toast('History cleared'); };
 ['inAmount','inCycles','inSlip'].forEach(id => $(id).addEventListener('input', () => { saveCfg(); estRefresh(); }));
 loadCfg();
 renderHist();

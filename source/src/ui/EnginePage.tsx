@@ -41,6 +41,7 @@ function EnginePage() {
             <div><label htmlFor="inSlip">Slippage %</label><input id="inSlip" defaultValue="2" inputMode="decimal" /></div>
           </div>
           <div className="chips">
+            <span className="chip total" id="stTotal">Est. total cost: —</span>
             <span className="chip" id="chipRouter">Router: —</span>
             <span className="chip" id="chipPair">Pair: —</span>
             <span className="chip" id="chipBal">Balances: —</span>

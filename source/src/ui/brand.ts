@@ -1,4 +1,5 @@
-import drawn from "../assets/brand.svg";
+// raster copy of brand.svg: smaller, and it paints the same in every browser and wallet webview
+import drawn from "../assets/brand.webp";
 import emblem from "../assets/mark.svg";
 
 // The exact artwork wins over the traced vector, in either of two places:

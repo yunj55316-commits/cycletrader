@@ -1,5 +1,7 @@
 # Crypto Junkie
 
+<p align="center"><a href="https://yunj55316-commits.github.io/cycletrader/"><img src="og.png" alt="Crypto Junkie" width="520"></a></p>
+
 `index.html` is the built, self-contained app. Open it or host it as a static page.
 
 **Exact logo file:** upload your original as `logo.jpg` (or `.png`, `.webp`) next to `index.html`. The hosted site then uses it everywhere, with no rebuild. Without it, the built-in logo (`source/src/assets/brand.svg`) is shown.
@@ -18,7 +20,8 @@ The source is in `source/`. To rebuild:
 - `src/ui/Home.tsx`, `src/ui/content.ts`, `src/junkie.css`: home page, intro copy and compact layout
 - `src/ui/ChainLogo.tsx`: SOL, BNB, ETH and Base emblems
 - `src/ui/TelegramPromo.tsx`, `src/scene/TelegramScene.ts`, `src/telegram.css`: 3D Telegram bot section on the home page. The bot link is in `src/ui/telegram.ts`
-- `src/assets/`: artwork. `brand.svg` (full logo) and `mark.svg` (emblem) are the Crypto Junkie logo (Dr.Mox crown, teal shield, painted face). `og.png` is the link-preview image; the icons and loading-screen logo are embedded in `source/index.html`
+- `src/upgrade.css`: compact menu, home and Console styling (loaded last)
+- `src/assets/`: artwork. `brand.webp` is the copy of `brand.svg` the app loads (re-export it if you change the SVG). `brand.svg` (full logo) and `mark.svg` (emblem) are the Crypto Junkie logo (Dr.Mox crown, teal shield, painted face). `og.png` is the link-preview image; the icons and loading-screen logo are embedded in `source/index.html`
 - `src/wallet/`: Junkie Wallet Kit (`kit.ts` logic, `ConnectKit.tsx` screen, `kit.css` colours)
 
 Use burner keys only. Token approvals are unlimited until revoked. Trading with yourself to create volume (wash trading) is illegal in many places.

@@ -6,6 +6,7 @@ import "./portal.css";
 import "./junkie.css";
 import "./wallet/kit.css";
 import "./telegram.css";
+import "./upgrade.css";
 import App from "./App";
 import { loadBrand } from "./ui/brand";
 

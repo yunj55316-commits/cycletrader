@@ -8,6 +8,8 @@ const ORDER = ["approve", "buy", "confirm", "sell", "sealed"];
 let timer = 0;
 let simulating = false;
 let abortSim = false;
+/** set when the wallet or market fields change, so a simulation cannot re-unlock Start */
+let edited = false;
 
 function setPhase(phase: string | null, text: string, failed = false) {
   const at = phase ? ORDER.indexOf(phase) : -1;
@@ -73,6 +75,7 @@ async function simulate() {
   if (simulating || $("stStatus").textContent === "running") return;
   simulating = true;
   abortSim = false;
+  edited = false;
   const startWas = start.disabled;
   const statusWas = $("stDone").textContent;
   start.disabled = sim.disabled = true;
@@ -111,7 +114,7 @@ async function simulate() {
   simLog(abortSim ? "stopped" : "finished", "ok");
 
   simulating = false;
-  start.disabled = startWas;
+  start.disabled = startWas || edited;
   sim.disabled = false;
   $<HTMLButtonElement>("btnLoad").disabled = false;
   stop.disabled = true;
@@ -174,7 +177,18 @@ function pointerEffects() {
 export function initExtras() {
   window.addEventListener("ct-cut", onCut);
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".nav-menu").forEach((m) => m.classList.remove("open"));
     if (e.key === "Escape") document.querySelector<HTMLButtonElement>(".term-card.full .expand")?.click();
+  });
+  for (const id of ["inRpc", "inPk", "inQuote", "inToken", "inPool"]) $(id).addEventListener("input", () => (edited = true));
+  // tapping anywhere else (or picking an item) closes the Cycle menu
+  document.addEventListener("click", (e) => {
+    const toggle = (e.target as Element).closest(".nav-menu > button");
+    document.querySelectorAll(".nav-menu").forEach((m) => {
+      const open = !!toggle && m.contains(toggle) && !m.classList.contains("open");
+      m.classList.toggle("open", open);
+      m.querySelector("button")!.setAttribute("aria-expanded", String(open));
+    });
   });
   $("btnSim").addEventListener("click", () => void simulate());
   $("btnStop").addEventListener("click", () => {

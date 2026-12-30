@@ -23,15 +23,15 @@ function Panels() {
       <a href="#" data-page="create" className="nav-link portal-link">🚀 Launchpad</a>
       <a href="#" data-page="launches" className="nav-link">My coins</a>
       <div className="nav-menu">
-        <button type="button" className="nav-link" aria-haspopup="true">Cycle ▾</button>
+        <button type="button" className="nav-link" aria-haspopup="true" aria-expanded="false">⟳ Cycle ▾</button>
         <div>
-          <a href="#" data-page="engine" className="nav-link">Console</a>
-          <a href="#" data-page="analytics" className="nav-link">Analytics</a>
+          <a href="#" data-page="engine" className="nav-link">▶ Console</a>
+          <a href="#" data-page="analytics" className="nav-link">▤ Analytics</a>
         </div>
       </div>
       <a href="#" data-page="docs" className="nav-link">Docs</a>
     </div>
-    <a className="tg-nav" href={BOT_URL} target="_blank" rel="noopener noreferrer"><TelegramIcon />Telegram bot</a>
+    <a className="tg-nav" href={BOT_URL} target="_blank" rel="noopener noreferrer" aria-label="Telegram bot"><TelegramIcon /><span>Telegram bot</span></a>
     <button type="button" className="wallet-chip" id="walletChip" data-setup="" title="Wallet & pool"><span className="dot"></span>Console key</button>
   </div>
 </nav>

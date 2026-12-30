@@ -81,20 +81,16 @@ export class JunkieScene {
     this.loop();
   }
 
-  /** The brand logo, stacked in dimmed layers so it reads as a thick 3D badge. */
+  /** The brand logo as a faint watermark behind the inner pages. */
   private buildBadge(logo: string) {
-    const map = new THREE.TextureLoader().load(logo, (tex) => {
+    const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.13, depthWrite: false, fog: false });
+    const layer = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 5.9), material);
+    material.map = new THREE.TextureLoader().load(logo, (tex) => {
       const { width, height } = tex.image as HTMLImageElement;
-      this.badge.children.forEach((layer) => (layer.scale.x = width / height));
+      layer.scale.x = width / height;
     });
-    map.colorSpace = THREE.SRGBColorSpace;
-    const plane = new THREE.PlaneGeometry(5.9, 5.9);
-    for (let i = 9; i >= 0; i--) {
-      const shade = i ? 0x36502f : 0xffffff;
-      const layer = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, color: shade, alphaTest: 0.5, fog: false }));
-      layer.position.z = -i * 0.045;
-      this.badge.add(layer);
-    }
+    material.map.colorSpace = THREE.SRGBColorSpace;
+    this.badge.add(layer);
     this.scene.add(this.badge);
   }
 
@@ -183,6 +179,7 @@ export class JunkieScene {
     const halfW = halfH * this.camera.aspect;
     const size = dash ? (wide ? Math.min(0.85, halfW / 8) : Math.min(0.55, halfW / 5)) : 0.8;
     const goal = new THREE.Vector3(dash && wide ? halfW * 0.48 : 0, dash ? (wide ? 0.2 : 1.1) + (scrollY / innerHeight) * halfH * 2 : 0, dash ? 0 : -8);
+    // on the other pages the badge is only a faint watermark, so it never fights with the text
     this.badge.visible = !dash;
     this.badge.position.lerp(goal, 0.06);
     this.badge.scale.setScalar(THREE.MathUtils.lerp(this.badge.scale.x, size, 0.06));
