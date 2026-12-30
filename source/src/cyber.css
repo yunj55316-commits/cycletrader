@@ -1,0 +1,34 @@
+/* Bright cyberpunk skin. Loaded last so it wins over the base styles. */
+:root[data-theme=cyber]{
+  --hud:#ff1fb4; --hud2:#00f0ff; --blue:#ff1fb4; --blue2:#ff5cd6; --cyan:#00f0ff; --yellow:#ffe14a;
+  --bg:#2a0a52; --panel:rgba(34,8,70,.76); --panel2:rgba(52,12,96,.82); --line:rgba(255,92,214,.38);
+  --txt:#fff; --dim:#d5bdf5; --green:#2dff9a; --red:#ff4d6d;
+}
+
+/* light vignette so the sky stays bright; text side gets a soft shade */
+:root[data-theme] .vignette{background:linear-gradient(90deg,rgba(14,2,36,.55),transparent 55%),radial-gradient(ellipse at center,transparent 62%,rgba(20,2,48,.5))}
+
+:root[data-theme=cyber] .nav{background:rgba(30,5,66,.72);border-bottom:2px solid var(--hud);box-shadow:0 0 24px rgba(255,31,180,.55)}
+:root[data-theme=cyber] .brand{text-shadow:0 0 14px var(--hud)}
+:root[data-theme=cyber] .brand b{color:var(--hud2)}
+:root[data-theme=cyber] .brand-dot{background:conic-gradient(var(--hud),var(--yellow),var(--hud2),var(--hud))}
+:root[data-theme=cyber] .nav-link:hover{background:rgba(0,240,255,.14)}
+:root[data-theme=cyber] .nav-link.active{background:linear-gradient(92deg,rgba(255,31,180,.55),rgba(0,240,255,.35));box-shadow:inset 0 0 0 1px var(--hud2),0 0 16px rgba(0,240,255,.45)}
+
+:root[data-theme=cyber] :is(.card,.kpi,.hud){--panel:rgba(34,8,70,.76);--panel2:rgba(52,12,96,.82);border-color:var(--line);box-shadow:0 0 22px rgba(255,31,180,.28),inset 0 0 22px rgba(0,240,255,.07)}
+:root[data-theme=cyber] .kpi:hover{border-color:var(--hud2);box-shadow:0 0 26px rgba(0,240,255,.55)}
+:root[data-theme=cyber] .kpi b{color:var(--yellow);text-shadow:0 0 12px rgba(255,225,74,.6)}
+:root[data-theme=cyber] :is(input,.stats div,.chip,.console,.table th,.progress){background:rgba(18,3,42,.82);border-color:var(--line)}
+:root[data-theme=cyber] input:focus{border-color:var(--hud2);box-shadow:0 0 0 3px rgba(0,240,255,.3)}
+:root[data-theme=cyber] :is(.pill,.ic,.wallet-chip,.s-tag){background:rgba(30,5,66,.8);border-color:var(--hud2);color:#fff}
+:root[data-theme=cyber] label em{color:var(--hud2)}
+:root[data-theme=cyber] :is(.logline.tx,.logline.tx a,.table a){color:var(--hud2)}
+:root[data-theme=cyber] footer{color:#fff;text-shadow:0 1px 6px #17042f}
+
+:root[data-theme=cyber] .hero h1{text-shadow:-3px 0 var(--hud2),3px 0 var(--hud),0 6px 30px rgba(20,2,48,.9)}
+:root[data-theme=cyber] .hero .sub{color:#fff;text-shadow:0 1px 3px #17042f,0 0 18px #17042f}
+:root[data-theme=cyber] .grad{background:linear-gradient(92deg,var(--yellow),#ff8ae0 55%,var(--hud2));-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(0 0 12px rgba(255,31,180,.7))}
+
+:root[data-theme=cyber] .btn-primary{--edge:#7a0a63;background:linear-gradient(92deg,#ff1fb4,#a62bff);box-shadow:0 6px 0 var(--edge),0 0 28px rgba(255,31,180,.6)}
+:root[data-theme=cyber] .btn-ghost{--edge:#064a66;background:rgba(30,5,66,.82);border:1px solid var(--hud2);color:#bffcff}
+:root[data-theme=cyber] .stepnum{background:linear-gradient(135deg,var(--hud),var(--hud2));box-shadow:0 0 22px rgba(255,31,180,.6)}

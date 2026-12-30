@@ -1,19 +1,22 @@
 import * as THREE from "three";
 import { Extras } from "./Extras";
 import { Hyper } from "./Hyper";
+import { CoinField, Sky, paintCoin, windowTexture } from "./Cyber";
 import type { Phase } from "../ui/runState";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
-export type Theme = "nebula" | "sunset" | "matrix";
+export type Theme = "cyber" | "nebula" | "sunset" | "matrix";
 export type Shot = "intro" | "load" | "approve" | "buy" | "sell" | "cycle" | "done" | "stopped" | "error";
 
-export const THEMES: Record<Theme, { bg: number; a: number; b: number; c: number }> = {
-  nebula: { bg: 0x05070f, a: 0x2f6bff, b: 0x00d4ff, c: 0x8b5cf6 },
-  sunset: { bg: 0x10050f, a: 0xff3d81, b: 0xffa630, c: 0x7b2ff7 },
-  matrix: { bg: 0x020a06, a: 0x00e676, b: 0x76ff03, c: 0x00bfa5 },
+// bg = fog, a/b/c = neon accents (coins, towers, rings), top/mid/low = sky gradient
+export const THEMES: Record<Theme, { bg: number; a: number; b: number; c: number; top: number; mid: number; low: number }> = {
+  cyber: { bg: 0x5a1488, a: 0xff1fb4, b: 0x00f0ff, c: 0xffe14a, top: 0x1b0a6b, mid: 0x8a16c4, low: 0xff3d9a },
+  nebula: { bg: 0x17245c, a: 0x2f6bff, b: 0x00d4ff, c: 0x8b5cf6, top: 0x050b2e, mid: 0x1c2f8f, low: 0x0fa9d8 },
+  sunset: { bg: 0x6a1a4a, a: 0xff3d81, b: 0xffa630, c: 0xffe066, top: 0x2a0a4a, mid: 0xb01c6e, low: 0xff7a30 },
+  matrix: { bg: 0x073b28, a: 0x00e676, b: 0x76ff03, c: 0x00ffd0, top: 0x01140c, mid: 0x045c38, low: 0x1fd67a },
 };
 
 type Key = [number, number, number, number, number, number, number]; // t, camera xyz, target xyz
@@ -77,25 +80,32 @@ export class SceneEngine {
   private cleanup: (() => void)[] = [];
   page = "dash";
   private hyper!: Hyper;
+  private sky!: Sky;
+  private field!: CoinField;
+  private symbol = "5K";
   private run: { phase: Phase; t: number; next: number } | null = null;
   extras!: Extras;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.scene.fog = new THREE.FogExp2(THEMES.nebula.bg, 0.022);
-    this.scene.background = new THREE.Color(THEMES.nebula.bg);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.scene.fog = new THREE.FogExp2(THEMES.cyber.bg, 0.016);
+    this.scene.background = new THREE.Color(THEMES.cyber.bg);
     this.camera.position.set(0, 1.2, 9);
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.4, 0.3);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.55, 0.45, 0.72);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.build();
-    this.extras = new Extras(this.scene, THEMES.nebula);
+    this.extras = new Extras(this.scene, THEMES.cyber);
     this.hyper = new Hyper(this.scene);
     this.bind(canvas);
-    this.setTheme("nebula");
+    this.sky = new Sky(this.scene);
+    this.field = new CoinField(this.scene);
+    this.setTheme("cyber");
+    // repaint once the web font is ready so coin lettering matches the UI
+    document.fonts?.load("900 100px Orbitron").then(() => this.setTheme(this.theme));
     this.loop();
   }
 
@@ -156,18 +166,19 @@ export class SceneEngine {
 
     // data-tower city
     const N = 320;
-    this.city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.mat("a", 0.05), N);
+    this.city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ map: windowTexture() }), N);
     for (let i = 0; i < N; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 16 + Math.random() * 30;
-      this.cityData.push([Math.cos(a) * r, Math.sin(a) * r, 0.4 + Math.random() * 1.1, 1 + Math.random() ** 2 * 9]);
+      let a = Math.random() * Math.PI * 2;
+      if (Math.abs(a - Math.PI * 1.5) < 0.3) a += 0.7;
+      const r = 22 + Math.random() * 34;
+      this.cityData.push([Math.cos(a) * r, Math.sin(a) * r, 0.4 + Math.random() * 1.1, 1 + Math.random() ** 2 * 7]);
     }
     s.add(this.city);
 
     this.grid = new THREE.GridHelper(120, 80, 0xffffff, 0xffffff);
     const gm = this.grid.material as THREE.LineBasicMaterial;
     gm.transparent = true;
-    gm.opacity = 0.16;
+    gm.opacity = 0.6;
     gm.vertexColors = false;
     this.grid.position.y = -3.6;
     s.add(this.grid);
@@ -180,41 +191,19 @@ export class SceneEngine {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xaac4ff, size: 0.14, fog: false }));
+    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, fog: false }));
     s.add(this.stars);
   }
 
   setSymbol(sym: string) {
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = 512;
-    const g = cv.getContext("2d")!;
-    g.fillStyle = "#0b1328";
-    g.fillRect(0, 0, 512, 512);
-    g.strokeStyle = "#6f9bff";
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * Math.PI * 2;
-      g.lineWidth = i % 6 ? 2 : 6;
-      g.beginPath();
-      g.moveTo(256 + Math.cos(a) * 208, 256 + Math.sin(a) * 208);
-      g.lineTo(256 + Math.cos(a) * 236, 256 + Math.sin(a) * 236);
-      g.stroke();
-    }
-    g.lineWidth = 4;
-    g.beginPath();
-    g.arc(256, 256, 188, 0, 7);
-    g.stroke();
-    g.fillStyle = "#cddcff";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = "800 100px Orbitron, sans-serif";
-    g.fillText(sym.slice(0, 5).toUpperCase(), 256, 250, 340);
-    g.font = "600 26px monospace";
-    g.fillText("BASE · V3", 256, 350);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    this.symbol = sym;
+    const tex = paintCoin(sym.slice(0, 5).toUpperCase(), THEMES[this.theme].a, "BASE · V3");
     for (const f of this.faces) {
       f.map?.dispose();
       f.map = tex;
+      f.emissive.setHex(0xffffff);
+      f.emissiveMap = tex;
+      f.emissiveIntensity = 0.45;
       f.needsUpdate = true;
     }
   }
@@ -230,6 +219,12 @@ export class SceneEngine {
     }
     (this.grid.material as THREE.LineBasicMaterial).color.setHex(c.a);
     this.extras.setPalette(c);
+    this.sky.setColors(c);
+    this.field.setColors(c);
+    this.setSymbol(this.symbol);
+    const tint = new THREE.Color();
+    for (let i = 0; i < this.city.count; i++) this.city.setColorAt(i, tint.setHex([c.a, c.b, c.a, c.c, c.top, c.mid][i % 6]));
+    this.city.instanceColor!.needsUpdate = true;
   }
 
   setQuality(high: boolean) {
@@ -482,6 +477,8 @@ export class SceneEngine {
     this.runBeat(dt);
     this.hyper.update(t, dt);
     this.director(dt);
+    this.field.update(t, this.boost);
+    this.sky.update(t, this.camera);
     this.composer.render();
   };
 

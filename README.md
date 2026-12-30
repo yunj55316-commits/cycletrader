@@ -8,6 +8,7 @@ The source is in `source/`. To rebuild:
 
 - `src/engine/cycle.js`: trading engine, ported from the original `app.js`
 - `src/scene/SceneEngine.ts`: three.js scene, camera director and effects
+- `src/scene/Cyber.ts`, `src/cyber.css`: default neon cyberpunk theme (sky, sun, themed coins). Other themes are in the Director menu
 - `src/ui/`: cutscenes, HUD boxes, Director menu
 
 Use burner keys only. Token approvals are unlimited until revoked. Trading with yourself to create volume (wash trading) is illegal in many places.

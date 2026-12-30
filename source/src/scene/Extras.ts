@@ -31,7 +31,7 @@ export class Extras {
     // hex platform
     [[3.1, 0.18, -2.55], [2.4, 0.2, -2.34], [1.6, 0.22, -2.12]].forEach(([r, h, y]) => {
       const geo = new THREE.CylinderGeometry(r, r * 1.05, h, 6);
-      const slab = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x0a1024, metalness: 0.9, roughness: 0.35 }));
+      const slab = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x2a0b55, metalness: 0.9, roughness: 0.35 }));
       slab.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial()));
       slab.position.y = y;
       this.platform.add(slab);
@@ -80,7 +80,7 @@ export class Extras {
   private paint(c: DataCube) {
     const g = c.cv.getContext("2d")!;
     const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
-    g.fillStyle = "#080e1f";
+    g.fillStyle = "#1a0638";
     g.fillRect(0, 0, 256, 256);
     g.strokeStyle = hex(this.palette.b);
     g.lineWidth = 6;

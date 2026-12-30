@@ -9,9 +9,12 @@ type Prefs = { theme: Theme; cuts: boolean; sound: boolean; high: boolean };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function loadPrefs(): Prefs {
-  const base: Prefs = { theme: "nebula", cuts: !reduced(), sound: false, high: innerWidth > 800 };
+  const base: Prefs = { theme: "cyber", cuts: !reduced(), sound: false, high: innerWidth > 800 };
   try {
-    return { ...base, ...JSON.parse(localStorage.getItem("ct_view") || "{}") };
+    const saved = localStorage.getItem("ct_view2");
+    if (saved) return { ...base, ...JSON.parse(saved) };
+    // older saves keep their options but move to the new look
+    return { ...base, ...JSON.parse(localStorage.getItem("ct_view") || "{}"), theme: "cyber" };
   } catch {
     return base;
   }
@@ -110,7 +113,7 @@ export default function Stage() {
     engine.current?.setTheme(prefs.theme);
     engine.current?.setQuality(prefs.high);
     document.documentElement.dataset.theme = prefs.theme;
-    localStorage.setItem("ct_view", JSON.stringify(prefs));
+    localStorage.setItem("ct_view2", JSON.stringify(prefs));
   }, [prefs]);
 
   // the 3D scene follows the run for as long as the theater is up
@@ -152,7 +155,7 @@ export default function Stage() {
           <div className="director-panel hud">
             <h4>Environment</h4>
             <div className="seg">
-              {(["nebula", "sunset", "matrix"] as Theme[]).map((t) => (
+              {(["cyber", "nebula", "sunset", "matrix"] as Theme[]).map((t) => (
                 <button key={t} className={prefs.theme === t ? "on" : ""} onClick={() => set({ theme: t })}>{t}</button>
               ))}
             </div>
