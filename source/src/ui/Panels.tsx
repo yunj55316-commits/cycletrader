@@ -1,5 +1,7 @@
 import { memo } from "react";
 import EnginePage from "./EnginePage";
+import Logo from "./Logo";
+import desk from "../assets/desk.webp";
 
 // Static markup: the cycle engine updates these nodes by id, so this never re-renders.
 function Panels() {
@@ -11,10 +13,10 @@ function Panels() {
 
 <nav className="nav">
   <div className="nav-inner">
-    <div className="brand"><span className="brand-dot"></span>Cycle<b>Trader</b></div>
+    <div className="brand"><Logo className="brand-logo" /><span>Crypto Junkie</span></div>
     <div className="nav-links">
       <a href="#" data-page="dash" className="nav-link active">Dashboard</a>
-      <a href="#" data-page="engine" className="nav-link">Engine</a>
+      <a href="#" data-page="engine" className="nav-link">Console</a>
       <a href="#" data-page="analytics" className="nav-link">Analytics</a>
       <a href="#" data-page="docs" className="nav-link">Docs</a>
     </div>
@@ -29,10 +31,11 @@ function Panels() {
     <header className="hero">
       <div className="hero-left">
         <div className="pill"><span className="pulse-dot"></span>LIVE ON BASE MAINNET · PANCAKESWAP V3</div>
-        <h1>Liquidity cycles,<br /><span className="grad">on one screen.</span></h1>
+        <h1 className="drip-title">Crypto<br />Junkie</h1>
+          <p className="tagline">Liquidity cycles for people who never log off.</p>
         <p className="sub">Cycle engine for concentrated-liquidity pools. Low-gas execution, browser-only keys and live 3D feedback on every trade.</p>
         <div className="hero-ctas">
-          <button className="btn btn-primary big" data-page="engine">Launch Engine <span className="arr">→</span></button>
+          <button className="btn btn-primary big" data-page="engine">Open Console <span className="arr">→</span></button>
           <button className="btn btn-ghost big" data-page="docs">How it works</button>
         </div>
         <div className="kpi-row">
@@ -49,6 +52,10 @@ function Panels() {
         </div>
       </div>
     </header>
+    <figure className="poster">
+      <img src={desk} alt="A tired trader at a desk full of charts and energy drink cans" />
+      <figcaption>Chronically online. Keys stay local.</figcaption>
+    </figure>
   </section>
 
   <EnginePage />
@@ -89,7 +96,7 @@ function Panels() {
     <div className="steps">
       <div className="card glass step"><div className="stepnum">1</div><h3>Load the pool</h3><p>Open Wallet &amp; Pool and paste the pool address and token pair. The app reads slot0 price, in-range liquidity, and verifies the PancakeSwap V3 router against the pool's factory automatically.</p></div>
       <div className="card glass step"><div className="stepnum">2</div><h3>Set your cycle</h3><p>Choose amount (default 5000 tokens), number of cycles, and slippage. Approvals are sent automatically — infinite allowance, one-time per token.</p></div>
-      <div className="card glass step"><div className="stepnum">3</div><h3>Run</h3><p>Each cycle buys exactly your amount (exactOutputSingle), then sells it back (exactInputSingle) with minimum-fee EIP-1559 gas on Base. The cutscene stays up until the last cycle ends; press Esc to drop back to the console.</p></div>
+      <div className="card glass step"><div className="stepnum">3</div><h3>Run</h3><p>Each cycle buys exactly your amount (exactOutputSingle), then sells it back (exactInputSingle) with minimum-fee EIP-1559 gas on Base. Everything shows in the console: the mascot, the slime tank and the log.</p></div>
     </div>
     <div className="card glass warn-card">
       <h2><span className="ic">⚠</span> Safety</h2>
@@ -101,7 +108,7 @@ function Panels() {
 
 </main>
 
-<footer>CycleTrader · client-side execution · PancakeSwap V3 · Base mainnet · <span className="dim">burner keys only</span></footer>
+<footer>Crypto Junkie · client-side execution · PancakeSwap V3 · Base mainnet · <span className="dim">burner keys only</span></footer>
 
     </div>
 <div className="toasts" id="toasts"></div>

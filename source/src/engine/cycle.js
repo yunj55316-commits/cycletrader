@@ -374,5 +374,5 @@ $('btnClear').onclick = () => { localStorage.removeItem('ct_hist'); renderHist()
 ['inAmount','inCycles','inSlip'].forEach(id => $(id).addEventListener('input', () => { saveCfg(); estRefresh(); }));
 loadCfg();
 renderHist();
-log('CycleTrader ready — open Engine, connect wallet & pool, run cycles', 'dim');
+log('Crypto Junkie ready — open Console, connect wallet & pool, run cycles', 'dim');
 }

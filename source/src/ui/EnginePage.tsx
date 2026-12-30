@@ -1,4 +1,6 @@
 import { memo } from "react";
+import JunkieHud from "./JunkieHud";
+import { COMMANDS, runCommand } from "./commands";
 
 const PHASES = [
   ["approve", "🔑", "Approve"],
@@ -8,13 +10,13 @@ const PHASES = [
   ["sealed", "✓", "Sealed"],
 ];
 
-// Static markup: the engine and terminal helpers update these nodes by id.
+// The engine and terminal helpers update these nodes by id, so this component never re-renders.
 function EnginePage() {
   return (
     <section className="page" id="page-engine">
       <div className="page-head row">
         <div>
-          <h1>Cycle <span className="grad">Terminal</span></h1>
+          <h1>Junkie <span className="grad">Console</span></h1>
           <p>Connect, review the cost, run. Simulate shows the whole flow without a wallet.</p>
         </div>
         <button className="btn btn-primary" data-setup="">⚙ Wallet &amp; Pool</button>
@@ -50,9 +52,12 @@ function EnginePage() {
         <section className="card glass term-card">
           <div className="term-head">
             <span className="lights"><i /><i /><i /></span>
-            <span className="term-title">cycle-terminal</span>
+            <span className="term-title">junkie@base</span>
+            <button type="button" className="expand" onClick={(e) => { const c = e.currentTarget.closest(".term-card")!; e.currentTarget.textContent = c.classList.toggle("full") ? "⤡ Shrink" : "⤢ Full console"; }}>⤢ Full console</button>
             <span className="term-clock" id="elapsed">00:00</span>
           </div>
+
+          <JunkieHud />
 
           <ol className="pipeline" id="pipeline">
             {PHASES.map(([id, icon, label]) => (
@@ -80,7 +85,13 @@ function EnginePage() {
               <button id="btnClearLog">Clear</button>
             </div>
           </div>
-          <div className="console" id="log" data-filter="all"><div className="logline dim">— console ready —</div></div>
+          <div className="console" id="log" data-filter="all"><div className="logline dim">— console ready · type help —</div></div>
+          <form className="prompt" onSubmit={(e) => { e.preventDefault(); const i = e.currentTarget.elements.namedItem("cmd") as HTMLInputElement; runCommand(i.value); i.value = ""; }}>
+            <span>$</span>
+            <input name="cmd" list="cmds" placeholder="help · sim · status · start" aria-label="Console command" autoComplete="off" spellCheck={false} />
+            <datalist id="cmds">{COMMANDS.map((c) => <option key={c} value={c} />)}</datalist>
+            <button type="submit">Run</button>
+          </form>
         </section>
       </div>
     </section>

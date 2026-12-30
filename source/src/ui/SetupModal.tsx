@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { CutData } from "./scripts";
+import type { CutData } from "./events";
 
 /**
  * Wallet & pool popup. It stays mounted while closed because the engine reads these inputs by id.

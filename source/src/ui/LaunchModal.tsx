@@ -22,7 +22,6 @@ export default function LaunchModal() {
   return (
     <div className="modal-back" onClick={() => setD(null)}>
       <div className="modal hud" role="dialog" aria-modal="true" aria-labelledby="launchTitle" onClick={(e) => e.stopPropagation()}>
-        <div className="cube3d" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} />)}</div>
         <h2 id="launchTitle">Review before launch</h2>
         <div className="modal-grid">
           {rows.map(([k, v], i) => (

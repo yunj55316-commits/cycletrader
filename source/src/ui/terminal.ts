@@ -1,6 +1,6 @@
 // Terminal helpers: phase tracker, log tools, CSV export, simulation and pointer effects.
 // Nothing here signs or sends transactions.
-import type { CutData } from "./scripts";
+import type { CutData } from "./events";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const ORDER = ["approve", "buy", "confirm", "sell", "sealed"];
@@ -173,6 +173,9 @@ function pointerEffects() {
 
 export function initExtras() {
   window.addEventListener("ct-cut", onCut);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelector<HTMLButtonElement>(".term-card.full .expand")?.click();
+  });
   $("btnSim").addEventListener("click", () => void simulate());
   $("btnStop").addEventListener("click", () => {
     if (simulating) abortSim = true;

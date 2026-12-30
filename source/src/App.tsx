@@ -1,7 +1,4 @@
 import { useEffect } from "react";
-import "./upgrade.css";
-import "./theater.css";
-import "./cyber.css";
 import { initEngine } from "./engine/cycle";
 import Panels from "./ui/Panels";
 import Stage from "./ui/Stage";
