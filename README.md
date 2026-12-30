@@ -12,7 +12,10 @@ The source is in `source/`. To rebuild:
 - `src/scene/JunkieScene.ts`: 3D backdrop (coin shield, crown, mascot, slime, coins, candles)
 - `src/ui/JunkieHud.tsx`: console mascot, slime tank and one block per cycle
 - `src/ui/commands.ts`: typed console commands
-- `src/assets/`: artwork. Add `logo.png` (or `.jpg`/`.webp`) here to use your own logo instead of the drawn one, then rebuild
+- `src/ui/Intro.tsx`, `src/scene/IntroScene.ts`: 3D intro shown once per browser session (**Watch intro** replays it)
+- `src/ui/Home.tsx`, `src/ui/content.ts`, `src/junkie.css`: home page, intro copy and compact layout
+- `src/ui/ChainLogo.tsx`: SOL, BNB, ETH and Base emblems
+- `src/assets/`: artwork. `logo.webp` is the brand logo
 
 Use burner keys only. Token approvals are unlimited until revoked. Trading with yourself to create volume (wash trading) is illegal in many places.
 
@@ -22,10 +25,10 @@ Open **Launchpad**, pick a network, then go through Coin → Market → Wallet �
 
 | Network | Venue | Contracts | Terms |
 | --- | --- | --- | --- |
-| Base | Junkie multicurve | factory `0x777777751622c0d3258f214F9DF38E35BF45baF3`, buy hook `0xd8CC7bCA1dE52eA788829B16E375e9B96C18D433` | paired with `0xbb8d…bbb4` |
-| Solana | Meteora DBC | DBC program via `@meteora-ag/dynamic-bonding-curve-sdk` 2.0.1 | SOL quote, Base curve shape in 16 segments, 1% fee, DAMM v2 at about 8.2× |
-| BNB Chain | [Genius.fun](https://genius.fun/docs/integrate) Foundation | factory `0x37eE8AeE29C5efd3C1A7edA6dF3F510779928a37`, router `0xd8b71b46498A36A4607EAb5C735BeE1DAb7F263d` | fixed by Genius |
-| Ethereum | [sender.family](https://sender.family/docs) v2 | factory `0x90c7fa39a0121a50be9086d46dac36b7323b6cb8` | opening cap is yours; **unaudited contracts** |
+| Base | Junkie Multicurve | factory `0x777777751622c0d3258f214F9DF38E35BF45baF3`, buy hook `0xd8CC7bCA1dE52eA788829B16E375e9B96C18D433` | paired with `0xbb8d…bbb4` |
+| Solana | Junkie SOL Curve (Meteora DBC) | DBC program via `@meteora-ag/dynamic-bonding-curve-sdk` 2.0.1 | SOL quote, Base curve shape in 16 segments, 1% fee, DAMM v2 at about 8.2× |
+| BNB Chain | Junkie BNB Foundation ([Genius.fun](https://genius.fun/docs/integrate)) | factory `0x37eE8AeE29C5efd3C1A7edA6dF3F510779928a37`, router `0xd8b71b46498A36A4607EAb5C735BeE1DAb7F263d` | fixed by Genius |
+| Ethereum | Junkie ETH Market ([sender.family](https://sender.family/docs) v2) | factory `0x90c7fa39a0121a50be9086d46dac36b7323b6cb8` | opening cap is yours; **unaudited contracts** |
 
 How far each was tested (no real mainnet launch has been made):
 

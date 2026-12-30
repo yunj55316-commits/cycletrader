@@ -4,6 +4,7 @@ import { NETWORKS } from "../launch/networks";
 import type { LaunchStep } from "../launch/types";
 import type { ForgeEvent } from "./forgeEvents";
 import { playSound } from "./sound";
+import ChainLogo from "./ChainLogo";
 
 type Start = Extract<ForgeEvent, { type: "start" }>;
 type Line = { at: string; text: string; kind: "" | "step" | "ok" | "err" };
@@ -144,7 +145,7 @@ export default function ForgeCutscene() {
         <div key={`${show.id}-${show.step}`} className="cs-flash" aria-hidden="true" />
         <header>
           <span className={`cs-badge ${show.preview ? "preview" : ""}`}>{show.preview ? "PREVIEW · NOTHING IS SENT" : `LIVE · ${net.chain.toUpperCase()} MAINNET`}</span>
-          <span className="cs-venue">{net.venue}</span>
+          <span className="cs-venue"><ChainLogo id={show.network} />{net.venue} · powered by {net.engine}</span>
           <button onClick={over ? close : () => setHidden(true)}>{over ? "Close ✕" : "Hide ⤡"}</button>
         </header>
         <div className="cs-progress" aria-hidden="true"><i style={{ width: `${((done ? 7 : at + 0.5) / 7) * 100}%` }} /></div>

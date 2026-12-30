@@ -16,6 +16,7 @@ import { gateway, saveLaunch } from "../launch/history";
 import { errorText } from "../launch/wallet";
 import type { Ctx, LaunchResult, NetworkId, WalletMode } from "../launch/types";
 import CurveChart from "./CurveChart";
+import ChainLogo from "./ChainLogo";
 import { forge } from "./forgeEvents";
 
 const CATEGORIES = ["meme", "art", "music", "gaming", "tech", "ai", "community"];
@@ -109,6 +110,13 @@ function CreatePage() {
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener("beforeunload", warn);
     return () => removeEventListener("beforeunload", warn);
+  }, [busy]);
+
+  // the home page chain cards pick a network
+  useEffect(() => {
+    const pick = (e: Event) => !busy && set({ network: (e as CustomEvent<NetworkId>).detail });
+    addEventListener("cj-network", pick);
+    return () => removeEventListener("cj-network", pick);
   }, [busy]);
 
   // ---- numbers per network ----
@@ -296,6 +304,7 @@ function CreatePage() {
 
   const summary: [string, string][] = [
     ["Network", `${net.chain} · ${net.venue}`],
+    ["Powered by", net.engine],
     ["Paid in", quote],
     ["Opening value", mcapText + (mcapUsd ? ` (${mcapUsd})` : "")],
     ["First buy", dev ? `${m.devBuy} ${quote}` : "none"],
@@ -315,9 +324,10 @@ function CreatePage() {
       <div className="nets" role="radiogroup" aria-label="Network">
         {IDS.map((n) => (
           <button key={n} type="button" role="radio" aria-checked={n === id} className={n === id ? "on" : ""} disabled={busy} style={{ "--accent": NETWORKS[n].color } as CSSProperties} onClick={() => set({ network: n })}>
-            <i />
+            <ChainLogo id={n} />
             <b>{NETWORKS[n].chain}</b>
             <span>{NETWORKS[n].venue}</span>
+            <small>powered by {NETWORKS[n].engine}</small>
           </button>
         ))}
       </div>

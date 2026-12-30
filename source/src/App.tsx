@@ -6,6 +6,7 @@ import LaunchModal from "./ui/LaunchModal";
 import SetupModal from "./ui/SetupModal";
 import { initExtras } from "./ui/terminal";
 import ForgeCutscene from "./ui/ForgeCutscene";
+import Intro from "./ui/Intro";
 
 let started = false;
 
@@ -26,6 +27,7 @@ export default function App() {
       <SetupModal />
       <LaunchModal />
       <ForgeCutscene />
+      <Intro />
     </>
   );
 }

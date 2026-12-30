@@ -4,6 +4,8 @@ export type Network = {
   id: NetworkId;
   chain: string;
   venue: string;
+  /** The protocol whose contracts the launch actually calls. */
+  engine: string;
   coin: string;
   color: string;
   rpc: string;
@@ -24,7 +26,7 @@ const shared = {
 
 export const NETWORKS: Record<NetworkId, Network> = {
   base: {
-    id: "base", chain: "Base", venue: "Junkie multicurve", coin: "ETH", color: "#4d8dff", rpc: "https://mainnet.base.org",
+    id: "base", chain: "Base", venue: "Junkie Multicurve", engine: "Uniswap v4", coin: "ETH", color: "#4d8dff", rpc: "https://mainnet.base.org",
     blurb: "Locked pair, dev buy in the same transaction",
     rules: ["1B supply, 10M to the creator", "Three-stage curve, 1% pool fee", "Always paired with the locked token"],
     detail: {
@@ -39,7 +41,7 @@ export const NETWORKS: Record<NetworkId, Network> = {
     links: (c) => [["BaseScan", `https://basescan.org/token/${c}`], ["Chart", `https://dexscreener.com/base/${c}`]],
   },
   solana: {
-    id: "solana", chain: "Solana", venue: "Meteora DBC", coin: "SOL", color: "#14f195", rpc: "https://solana-rpc.publicnode.com",
+    id: "solana", chain: "Solana", venue: "Junkie SOL Curve", engine: "Meteora DBC", coin: "SOL", color: "#14f195", rpc: "https://solana-rpc.publicnode.com",
     blurb: "Dynamic bonding curve with the Base curve shape",
     rules: ["1B supply, 6 decimals, mint locked", "Base curve shape, 1% fee", "Moves to Meteora DAMM v2 at about 8.2× the start price, liquidity locked"],
     detail: {
@@ -54,7 +56,7 @@ export const NETWORKS: Record<NetworkId, Network> = {
     links: (c) => [["Solscan", `https://solscan.io/token/${c}`], ["Chart", `https://dexscreener.com/solana/${c}`]],
   },
   bnb: {
-    id: "bnb", chain: "BNB Chain", venue: "Genius.fun", coin: "BNB", color: "#f3ba2f", rpc: "https://bsc-dataseed.binance.org",
+    id: "bnb", chain: "BNB Chain", venue: "Junkie BNB Foundation", engine: "Genius.fun", coin: "BNB", color: "#f3ba2f", rpc: "https://bsc-dataseed.binance.org",
     blurb: "Foundation launch with fixed terms",
     rules: ["1B supply, config 0: terms cannot be changed", "2% curve fee, 0.002 BNB launch fee", "Graduates to PancakeSwap Infinity at 15 BNB"],
     detail: {
@@ -69,7 +71,7 @@ export const NETWORKS: Record<NetworkId, Network> = {
     links: (c) => [["Trade on Genius", `https://genius.fun/token/${c}`], ["BscScan", `https://bscscan.com/token/${c}`]],
   },
   eth: {
-    id: "eth", chain: "Ethereum", venue: "sender.family", coin: "ETH", color: "#b48cff", rpc: "https://ethereum-rpc.publicnode.com",
+    id: "eth", chain: "Ethereum", venue: "Junkie ETH Market", engine: "sender.family", coin: "ETH", color: "#b48cff", rpc: "https://ethereum-rpc.publicnode.com",
     blurb: "Straight to a locked Uniswap v4 market",
     rules: ["1B supply, liquidity locked forever", "1% trade fee: 70% creator or holders, 30% protocol", "0.002 ETH launch fee. Contracts are unaudited"],
     detail: {

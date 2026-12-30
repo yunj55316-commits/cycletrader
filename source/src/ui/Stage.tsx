@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { JunkieScene } from "../scene/JunkieScene";
-import mascot from "../assets/idle.webp";
+import logo from "../assets/logo.webp";
 import type { CutData } from "./events";
 import { playSound } from "./sound";
 
@@ -15,7 +15,7 @@ export default function Stage() {
 
   useEffect(() => {
     try {
-      scene.current = new JunkieScene(canvas.current!, mascot);
+      scene.current = new JunkieScene(canvas.current!, logo);
     } catch (e) {
       console.warn("WebGL unavailable", e);
     }

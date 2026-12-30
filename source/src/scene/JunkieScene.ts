@@ -1,4 +1,4 @@
-// Decorative 3D backdrop: slime-dripping coin shield, crown, mascot, coins and candles.
+// Decorative 3D backdrop: the brand logo badge, slime, coins and candles.
 // Nothing here reads or affects trading.
 import * as THREE from "three";
 import type { CutType } from "../ui/events";
@@ -7,13 +7,6 @@ const LIME = 0xc3e63c, TEAL = 0x1f9078, WHITE = 0xf8faf6, BG = 0x17262b, RED = 0
 
 const toon = (color: number, glow = 0.18) =>
   new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: glow, roughness: 0.35, metalness: 0.15 });
-
-function poly(points: [number, number][], depth: number, color: number, bevel = 0.06) {
-  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 });
-  g.translate(0, 0, -depth / 2);
-  return new THREE.Mesh(g, toon(color));
-}
 
 function coinTexture() {
   const c = document.createElement("canvas");
@@ -42,8 +35,6 @@ export class JunkieScene {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
   private badge = new THREE.Group();
-  private crown = new THREE.Group();
-  private rim!: THREE.Mesh;
   private coins: { m: THREE.Mesh; speed: number; spin: number }[] = [];
   private drops: { m: THREE.Mesh; v: number; floor: number }[] = [];
   private candles: THREE.Mesh[] = [];
@@ -59,7 +50,7 @@ export class JunkieScene {
   private raf = 0;
   private cleanup: (() => void)[] = [];
 
-  constructor(canvas: HTMLCanvasElement, mascot: string) {
+  constructor(canvas: HTMLCanvasElement, logo: string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.scene.background = new THREE.Color(BG);
     this.scene.fog = new THREE.Fog(BG, 12, 34);
@@ -70,7 +61,7 @@ export class JunkieScene {
     this.light.position.set(-3, 1, 4);
     this.scene.add(new THREE.AmbientLight(0xbfeee0, 0.7), key, this.light);
 
-    this.buildBadge(mascot);
+    this.buildBadge(logo);
     this.buildCoins();
     this.buildCandles();
     this.buildDrips();
@@ -90,62 +81,17 @@ export class JunkieScene {
     this.loop();
   }
 
-  private buildBadge(mascot: string) {
-    const outer: [number, number][] = [[-1.75, 2], [1.85, 2], [2.95, -0.2], [0.1, -2.95], [-2.95, -0.2]];
-    this.rim = poly(outer, 0.45, LIME);
-    const field = poly([[-1.55, 1.75], [1.65, 1.75], [2.65, -0.18], [0.1, -2.62], [-2.65, -0.18]], 0.62, TEAL, 0.03);
-    const t = poly([[-1.1, 1.3], [1.2, 1.3], [1.2, 0.68], [0.38, 0.68], [0.38, -1.7], [-0.28, -1.7], [-0.28, 0.68], [-1.1, 0.68]], 0.2, WHITE, 0.03);
-    t.position.z = 0.42;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.09, 12, 80), toon(WHITE, 0.25));
-    ring.position.set(0.05, 0.02, 0.58);
-    ring.scale.y = 0.2;
-    this.badge.add(this.rim, field, t, ring);
-
-    // slime hanging off the lower edges
-    for (const [x, y, len] of [[-2.4, -0.7, 0.6], [-1.6, -1.45, 0.9], [-0.8, -2.2, 0.5], [1.2, -1.9, 0.8], [1.9, -1.2, 0.45], [2.55, -0.6, 0.75]]) {
-      const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, len, 6, 14), toon(LIME));
-      drip.position.set(x, y - len / 2, 0);
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 16), toon(LIME));
-      tip.position.set(x, y - len - 0.02, 0);
-      this.badge.add(drip, tip);
+  /** The brand logo, stacked in dimmed layers so it reads as a thick 3D badge. */
+  private buildBadge(logo: string) {
+    const map = new THREE.TextureLoader().load(logo);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const plane = new THREE.PlaneGeometry(5.9, 5.9);
+    for (let i = 9; i >= 0; i--) {
+      const shade = i ? 0x36502f : 0xffffff;
+      const layer = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, color: shade, alphaTest: 0.5, fog: false }));
+      layer.position.z = -i * 0.045;
+      this.badge.add(layer);
     }
-
-    this.crown.add(poly([[-0.85, 0], [-1, 1.1], [-0.45, 0.6], [0, 1.35], [0.45, 0.6], [1, 1.1], [0.85, 0]], 0.3, LIME));
-    for (const [x, y] of [[-1.05, 1.32], [0, 1.6], [1.05, 1.32]]) {
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), toon(LIME));
-      ball.position.set(x, y, 0);
-      this.crown.add(ball);
-    }
-    const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 96;
-    const tag = new THREE.CanvasTexture(c);
-    tag.colorSpace = THREE.SRGBColorSpace;
-    const write = () => {
-      const x = c.getContext("2d")!;
-      x.clearRect(0, 0, 256, 96);
-      x.font = "64px 'Permanent Marker', cursive";
-      x.textAlign = "center";
-      x.textBaseline = "middle";
-      x.fillStyle = "#10201f";
-      x.fillText("Dr.Mox", 128, 50);
-      tag.needsUpdate = true;
-    };
-    write();
-    void document.fonts?.load("64px 'Permanent Marker'").then(write);
-    const name = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.56), new THREE.MeshBasicMaterial({ map: tag, transparent: true }));
-    name.position.set(0, 0.34, 0.23);
-    this.crown.add(name);
-    this.crown.position.set(1.05, 2.05, 0.35);
-    this.crown.rotation.z = -0.25;
-    this.badge.add(this.crown);
-
-    const tex = new THREE.TextureLoader().load(mascot);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
-    face.scale.set(1.8, 2.1, 1);
-    face.position.set(-0.25, -2.15, 1.1);
-    this.badge.add(face);
     this.scene.add(this.badge);
   }
 
@@ -238,8 +184,6 @@ export class JunkieScene {
     this.badge.scale.setScalar(THREE.MathUtils.lerp(this.badge.scale.x, size, 0.06));
     this.badge.rotation.y = Math.sin(t * 0.6) * 0.28 + this.pointer.x * 0.5;
     this.badge.rotation.x = Math.sin(t * 0.45) * 0.06 + this.pointer.y * 0.25;
-    this.crown.position.y = 2.05 + Math.sin(t * 2) * 0.12;
-    (this.rim.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.18 + this.energy * (0.2 + Math.sin(t * 6) * 0.15);
 
     for (const c of this.coins) {
       c.m.position.y += c.speed * speed * dt;

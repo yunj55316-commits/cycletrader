@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useState } from "react";
 import { boardLaunches, gateway, localLaunches, type Launch } from "../launch/history";
 import { num } from "../launch/market";
 import { NETWORKS } from "../launch/networks";
+import ChainLogo from "./ChainLogo";
 import type { NetworkId } from "../launch/types";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -68,7 +69,7 @@ function LaunchesPage() {
             <article key={l.coin} className="card glass coin-card tilt">
               <div className="coin-top">
                 {l.image ? <img src={gateway(l.image)} alt="" loading="lazy" /> : <span className="noimg">{l.symbol.slice(0, 2)}</span>}
-                <div><b>{l.name}</b><em>${l.symbol} · {NETWORKS[l.network ?? "base"].chain}</em><small>{new Date(l.at).toLocaleString()}</small></div>
+                <div><b>{l.name}</b><em><ChainLogo id={l.network ?? "base"} />${l.symbol} · {NETWORKS[l.network ?? "base"].chain}</em><small>{new Date(l.at).toLocaleString()}</small></div>
               </div>
               <dl>
                 <dt>Coin</dt><dd>{short(l.coin)}</dd>

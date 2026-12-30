@@ -3,7 +3,7 @@ import EnginePage from "./EnginePage";
 import CreatePage from "./CreatePage";
 import LaunchesPage from "./LaunchesPage";
 import Logo from "./Logo";
-import desk from "../assets/desk.webp";
+import Home from "./Home";
 
 // Static markup: the cycle engine updates these nodes by id, so this never re-renders.
 function Panels() {
@@ -35,38 +35,7 @@ function Panels() {
 
 <main className="pages">
 
-  {/* ============ DASHBOARD ============ */}
-  <section className="page active" id="page-dash">
-    <header className="hero">
-      <div className="hero-left">
-        <div className="pill"><span className="pulse-dot"></span>BASE · SOLANA · BNB CHAIN · ETHEREUM</div>
-        <h1 className="drip-title">Crypto<br />Junkie</h1>
-          <p className="tagline">Launch coins without logging off.</p>
-        <p className="sub">One launchpad for four networks, with browser-only keys and a live console for every step. The cycle console runs on Base.</p>
-        <div className="hero-ctas">
-          <button className="btn btn-primary big" data-page="create">🚀 Launch a coin <span className="arr">→</span></button>
-          <button className="btn btn-ghost big" data-page="engine">Open Console <span className="arr">→</span></button>
-          <button className="btn btn-ghost big" data-page="docs">How it works</button>
-        </div>
-        <div className="kpi-row">
-          <div className="kpi"><b id="kPrice">—</b><label>Pool price</label></div>
-          <div className="kpi"><b id="kLiq">—</b><label>Liquidity</label></div>
-          <div className="kpi"><b>0.01%</b><label>Fee tier</label></div>
-          <div className="kpi"><b id="kGas">—</b><label>Gas balance</label></div>
-        </div>
-      </div>
-      <div className="hero-right">
-        <div className="scene-overlay">
-          <div className="s-tag" id="stSym">TOKEN</div>
-          <div className="s-tag dim" id="stPrice">$—</div>
-        </div>
-      </div>
-    </header>
-    <figure className="poster">
-      <img src={desk} alt="A tired trader at a desk full of charts and energy drink cans" />
-      <figcaption>Chronically online. Keys stay local.</figcaption>
-    </figure>
-  </section>
+  <Home />
 
   <EnginePage />
   <CreatePage />
@@ -112,10 +81,10 @@ function Panels() {
     </div>
     <div className="card glass">
       <h2><span className="ic">🚀</span> Launchpad</h2>
-      <p>· <b>Base:</b> Junkie multicurve, always paired with darkwebhacker (0xbb8d…bbb4). The first buy lands in the launch transaction.<br />
-         · <b>Solana:</b> Meteora Dynamic Bonding Curve in SOL, with the Base curve shape. Migrates to DAMM v2 at about 8.2× the start price.<br />
-         · <b>BNB Chain:</b> Genius.fun Foundation launch. Terms are fixed by Genius.<br />
-         · <b>Ethereum:</b> sender.family, straight into a locked Uniswap v4 market. You pick the opening market cap. Its contracts are unaudited.<br />
+      <p>· <b>Base:</b> Junkie Multicurve (Uniswap v4), always paired with darkwebhacker (0xbb8d…bbb4). The first buy lands in the launch transaction.<br />
+         · <b>Solana:</b> Junkie SOL Curve, powered by Meteora Dynamic Bonding Curve. Migrates to DAMM v2 at about 8.2× the start price.<br />
+         · <b>BNB Chain:</b> Junkie BNB Foundation, powered by Genius.fun. Terms are fixed by Genius.<br />
+         · <b>Ethereum:</b> Junkie ETH Market, powered by sender.family, into a locked Uniswap v4 market. Its contracts are unaudited.<br />
          · Every launch is simulated before it is sent. Keys and the Pinata JWT are never saved.</p>
     </div>
     <div className="card glass warn-card">
