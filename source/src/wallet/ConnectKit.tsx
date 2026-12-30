@@ -7,13 +7,15 @@ import { choices, closeKit, disconnect, openKit, pick, pickWalletConnect, projec
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 export const useKit = () => useSyncExternalStore(subscribe, snapshot);
 
-export function ConnectButton() {
-  const { evm, sol } = useKit();
-  const account = evm ?? sol;
+/** Shows the connected browser wallet, with a way to disconnect or switch. */
+export function ConnectedWallet({ family }: { family: Family }) {
+  const account = useKit()[family];
+  if (!account) return null;
   return (
-    <button type="button" className={`kit-btn ${account ? "on" : ""}`} onClick={() => openKit(evm || !sol ? "evm" : "sol")}>
-      {account ? short(account.address) : "Connect wallet"}
-    </button>
+    <div className="kit-signed">
+      <span>{account.name} · <b>{short(account.address)}</b></span>
+      <button type="button" onClick={() => void disconnect(family)}>Disconnect</button>
+    </div>
   );
 }
 

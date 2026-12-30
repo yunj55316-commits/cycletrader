@@ -4,7 +4,8 @@ import CreatePage from "./CreatePage";
 import LaunchesPage from "./LaunchesPage";
 import Logo from "./Logo";
 import Home from "./Home";
-import { ConnectButton } from "../wallet/ConnectKit";
+import TelegramIcon from "./TelegramIcon";
+import { BOT_HANDLE, BOT_URL } from "./telegram";
 
 // Static markup: the cycle engine updates these nodes by id, so this never re-renders.
 function Panels() {
@@ -30,7 +31,7 @@ function Panels() {
       </div>
       <a href="#" data-page="docs" className="nav-link">Docs</a>
     </div>
-    <ConnectButton />
+    <a className="tg-nav" href={BOT_URL} target="_blank" rel="noopener noreferrer"><TelegramIcon />Telegram bot</a>
     <button type="button" className="wallet-chip" id="walletChip" data-setup="" title="Wallet & pool"><span className="dot"></span>Console key</button>
   </div>
 </nav>
@@ -99,7 +100,7 @@ function Panels() {
 
 </main>
 
-<footer><Logo className="foot-logo" />Crypto Junkie · client-side execution · Base · Solana · BNB Chain · Ethereum · <span className="dim">burner keys only</span></footer>
+<footer><Logo className="foot-logo" />Crypto Junkie · client-side execution · Base · Solana · BNB Chain · Ethereum · <span className="dim">burner keys only</span> · <a href={BOT_URL} target="_blank" rel="noopener noreferrer">{BOT_HANDLE}</a></footer>
 
     </div>
 <div className="toasts" id="toasts"></div>

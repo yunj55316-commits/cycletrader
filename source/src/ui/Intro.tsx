@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { BRAND, MARK } from "./brand";
 import { CHAPTERS, IntroScene } from "../scene/IntroScene";
 import { HOW } from "./content";
+import { BOT_URL } from "./telegram";
+import TelegramIcon from "./TelegramIcon";
 
 const SEEN = "cj_intro_v3";
 const SECONDS = [6, 7, 9, 8];
@@ -104,6 +106,7 @@ export default function Intro() {
         <small>{slide.kicker}</small>
         <h2>{slide.title}</h2>
         {slide.body}
+        {last && <a className="tg-btn intro-tg" href={BOT_URL} target="_blank" rel="noopener noreferrer"><TelegramIcon />Join the Telegram bot</a>}
       </div>
       <footer>
         <button disabled={!at} onClick={() => setAt(at - 1)}>← Back</button>

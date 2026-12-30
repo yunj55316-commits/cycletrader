@@ -42,7 +42,11 @@ export default function Stage() {
     };
   }, []);
 
-  useEffect(() => scene.current?.setMotion(motion), [motion]);
+  useEffect(() => {
+    scene.current?.setMotion(motion);
+    document.documentElement.dataset.motion = motion ? "on" : "off";
+    dispatchEvent(new CustomEvent("cj-motion", { detail: motion }));
+  }, [motion]);
   useEffect(() => localStorage.setItem("cj_sound", sound ? "1" : "0"), [sound]);
 
   return (

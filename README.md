@@ -17,6 +17,7 @@ The source is in `source/`. To rebuild:
 - `src/ui/Intro.tsx`, `src/scene/IntroScene.ts`: 3D intro shown once per browser session (**Watch intro** replays it)
 - `src/ui/Home.tsx`, `src/ui/content.ts`, `src/junkie.css`: home page, intro copy and compact layout
 - `src/ui/ChainLogo.tsx`: SOL, BNB, ETH and Base emblems
+- `src/ui/TelegramPromo.tsx`, `src/scene/TelegramScene.ts`, `src/telegram.css`: 3D Telegram bot section on the home page. The bot link is in `src/ui/telegram.ts`
 - `src/assets/`: artwork. `brand.svg` (full logo) and `mark.svg` (emblem) are the Crypto Junkie logo (Dr.Mox crown, teal shield, painted face). `og.png` is the link-preview image; the icons and loading-screen logo are embedded in `source/index.html`
 - `src/wallet/`: Junkie Wallet Kit (`kit.ts` logic, `ConnectKit.tsx` screen, `kit.css` colours)
 
@@ -30,7 +31,7 @@ The Launchpad uses our own connect screen. Browser wallets (EVM and Solana) work
 2. Paste it into `<meta name="reown-project-id" content="">` near the top of `index.html` (both the root file and `source/index.html`).
 3. Add your site's domain to the project's allow list in the dashboard.
 
-A connected wallet approves every transaction. The console does not use the kit.
+A connected wallet approves every transaction. It connects when a launch needs it, and can be disconnected on the Wallet step. The console does not use the kit.
 
 ## Launchpad (create a coin)
 

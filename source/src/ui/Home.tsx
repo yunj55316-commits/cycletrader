@@ -4,6 +4,9 @@ import { NETWORKS } from "../launch/networks";
 import type { NetworkId } from "../launch/types";
 import ChainLogo from "./ChainLogo";
 import Logo from "./Logo";
+import TelegramPromo from "./TelegramPromo";
+import TelegramIcon from "./TelegramIcon";
+import { BOT_URL } from "./telegram";
 import { HOW, openIntro, WHY } from "./content";
 
 const CHAINS: NetworkId[] = ["solana", "bnb", "eth", "base"];
@@ -20,6 +23,7 @@ function Home() {
           <p className="sub">One Junkie launchpad for four chains. Your wallet signs, your keys stay with you, and every launch is rehearsed before it goes live.</p>
           <div className="hero-ctas">
             <button className="btn btn-primary big" data-page="create">🚀 Launch a coin</button>
+            <a className="btn big tg-btn" href={BOT_URL} target="_blank" rel="noopener noreferrer"><TelegramIcon />Launch on Telegram</a>
             <button className="btn btn-ghost big" onClick={openIntro}>▶ Watch intro</button>
             <button className="btn btn-ghost big" data-page="engine">Console</button>
           </div>
@@ -34,6 +38,8 @@ function Home() {
           </div>
         </div>
       </header>
+
+      <TelegramPromo />
 
       <div className="chains">
         {CHAINS.map((id) => (

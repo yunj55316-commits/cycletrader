@@ -1,4 +1,5 @@
 import { solanaWallet } from "../wallet/kit";
+import { ConnectedWallet } from "../wallet/ConnectKit";
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { ethers } from "ethers";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
@@ -424,6 +425,7 @@ function CreatePage() {
                 <button type="button" className={mode === "burner" ? "on" : ""} onClick={() => setMode("burner")}>Burner key</button>
                 <button type="button" className={mode === "browser" ? "on" : ""} onClick={() => setMode("browser")}>Browser wallet</button>
               </div>
+              {mode === "browser" && <ConnectedWallet family={isSol ? "sol" : "evm"} />}
               {mode === "burner" && (
                 <Field label={isSol ? "Solana secret key" : "Burner private key"} hint="kept in memory only">
                   <input type="password" autoComplete="off" spellCheck={false} value={key} placeholder={isSol ? "base58 or [byte array]" : field("inPk") ? "using the key from Wallet & Pool" : "0x…"}
