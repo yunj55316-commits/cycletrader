@@ -1,4 +1,5 @@
 import { memo } from "react";
+import EnginePage from "./EnginePage";
 
 // Static markup: the cycle engine updates these nodes by id, so this never re-renders.
 function Panels() {
@@ -49,60 +50,7 @@ function Panels() {
     </header>
   </section>
 
-  {/* ============ ENGINE ============ */}
-  <section className="page" id="page-engine">
-    <div className="page-head">
-      <h1>Cycle <span className="grad">Engine</span></h1>
-      <p>Configure the pool, load, and run buy/sell cycles. Everything executes client-side.</p>
-    </div>
-    <div className="grid2">
-      <section className="card glass">
-        <h2><span className="ic">⚙</span> Configuration</h2>
-        <label>RPC endpoint</label>
-        <input id="inRpc" defaultValue="https://mainnet.base.org" spellCheck={false} />
-        <div className="row2">
-          <div><label>Quote token (pay with)</label><input id="inQuote" defaultValue="0x5038c67d7a7652a0451b03038260fa6d3dffc2eb" spellCheck={false} /></div>
-          <div><label>Trade token (buy/sell)</label><input id="inToken" defaultValue="0xbb8d01509c98f4719c0934c18009fa5bc26dbbb4" spellCheck={false} /></div>
-        </div>
-        <label>Pool address</label>
-        <input id="inPool" defaultValue="0x19e189ac128821cd335dff0488b70252cf22202a" spellCheck={false} />
-        <label>Private key <em>· stays in this browser tab</em></label>
-        <input id="inPk" type="password" placeholder="0x…" spellCheck={false} autoComplete="off" />
-        <div className="row2">
-          <div><label>Amount per cycle (tokens)</label><input id="inAmount" defaultValue="5000" inputMode="decimal" /></div>
-          <div><label>Cycles</label><input id="inCycles" defaultValue="4" inputMode="numeric" /></div>
-        </div>
-        <div className="row2">
-          <div><label>Slippage %</label><input id="inSlip" defaultValue="2" inputMode="decimal" /></div>
-          <div><label>Gas strategy</label><input defaultValue="Base minimum · 0.001 gwei prio" disabled={true} /></div>
-        </div>
-        <button className="btn btn-ghost" id="btnLoad">◈ Load pool &amp; verify router</button>
-        <div className="chips">
-          <span className="chip" id="chipRouter">Router: —</span>
-          <span className="chip" id="chipPair">Pair: —</span>
-          <span className="chip" id="chipBal">Balances: —</span>
-        </div>
-      </section>
-
-      <section className="card glass">
-        <h2><span className="ic">⚡</span> Execution</h2>
-        <div className="stats">
-          <div><label>Est. buy cost</label><b id="stBuy">—</b></div>
-          <div><label>Est. sell return</label><b id="stSell">—</b></div>
-          <div><label>Net / cycle</label><b id="stNet">—</b></div>
-          <div><label>Progress</label><b id="stDone">0 / 0</b></div>
-          <div><label>ETH gas left</label><b id="stGas">—</b></div>
-          <div><label>Status</label><b id="stStatus">idle</b></div>
-        </div>
-        <div className="progress"><div className="bar" id="bar"></div></div>
-        <div className="btnrow">
-          <button className="btn btn-start" id="btnStart">▶ Start cycles</button>
-          <button className="btn btn-stop" id="btnStop">■ Stop</button>
-        </div>
-        <div className="console" id="log"><div className="logline dim">— console ready —</div></div>
-      </section>
-    </div>
-  </section>
+  <EnginePage />
 
   {/* ============ ANALYTICS ============ */}
   <section className="page" id="page-analytics">
@@ -124,7 +72,10 @@ function Panels() {
           <tbody></tbody>
         </table>
       </div>
-      <button className="btn btn-stop" id="btnClear" style={{ maxWidth: 220 }}>Clear history</button>
+      <div className="history-actions">
+        <button className="btn btn-ghost" id="btnCsv">⤓ Export CSV</button>
+        <button className="btn btn-stop" id="btnClear">Clear history</button>
+      </div>
     </div>
   </section>
 

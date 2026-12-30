@@ -1,7 +1,10 @@
 import { useEffect } from "react";
+import "./upgrade.css";
 import { initEngine } from "./engine/cycle";
 import Panels from "./ui/Panels";
 import Stage from "./ui/Stage";
+import LaunchModal from "./ui/LaunchModal";
+import { initExtras } from "./ui/terminal";
 
 let started = false;
 
@@ -12,12 +15,14 @@ export default function App() {
     (document.getElementById("btnStart") as HTMLButtonElement).disabled = true;
     (document.getElementById("btnStop") as HTMLButtonElement).disabled = true;
     initEngine();
+    initExtras();
   }, []);
 
   return (
     <>
       <Stage />
       <Panels />
+      <LaunchModal />
     </>
   );
 }

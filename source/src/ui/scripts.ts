@@ -2,7 +2,7 @@ import type { Shot } from "../scene/SceneEngine";
 
 export type CutData = {
   type: Shot | "pulse"; sym?: string; quote?: string; n?: number; cycles?: number; amount?: string; limit?: string;
-  tx?: string; price?: string; liquidity?: string; routerOk?: boolean; token?: string; message?: string;
+  tx?: string; sim?: boolean; price?: string; liquidity?: string; routerOk?: boolean; token?: string; message?: string;
 };
 export type Cut = { shot: Shot; dur: number; chapter: string; title: string; line: string; boxes: [string, string][] };
 

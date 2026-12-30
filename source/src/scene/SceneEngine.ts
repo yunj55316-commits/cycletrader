@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Extras } from "./Extras";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -64,6 +65,7 @@ export class SceneEngine {
   private alarmLight = new THREE.PointLight(0xff2040, 0, 40);
   private cleanup: (() => void)[] = [];
   page = "dash";
+  extras!: Extras;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -77,6 +79,7 @@ export class SceneEngine {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.build();
+    this.extras = new Extras(this.scene, THEMES.nebula);
     this.bind(canvas);
     this.setTheme("nebula");
     this.loop();
@@ -212,6 +215,7 @@ export class SceneEngine {
       m.emissive?.setHex(c[slot]);
     }
     (this.grid.material as THREE.LineBasicMaterial).color.setHex(c.a);
+    this.extras.setPalette(c);
   }
 
   setQuality(high: boolean) {
@@ -223,8 +227,14 @@ export class SceneEngine {
   play(name: Shot, dur: number) {
     this.shot = { name, t: 0, dur };
     const c = THEMES[this.theme];
-    if (name === "buy") this.launch(-7, 0, c.b);
-    if (name === "sell") this.launch(0, 7, c.c);
+    if (name === "buy") {
+      this.launch(-7, 0, c.b);
+      this.extras.stream("buy", dur);
+    }
+    if (name === "sell") {
+      this.launch(0, 7, c.c);
+      this.extras.stream("sell", dur);
+    }
     if (name === "cycle") {
       this.stack();
       this.burst(c.b, 260);
@@ -410,6 +420,7 @@ export class SceneEngine {
 
     this.alarm = Math.max(0, this.alarm - dt * 0.2);
     this.alarmLight.intensity = this.alarm * 80 * (0.5 + 0.5 * Math.sin(t * 14));
+    this.extras.update(t, dt, this.page === "dash" && !this.shot && innerWidth >= 1000);
     this.director(dt);
     this.composer.render();
   };

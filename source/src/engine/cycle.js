@@ -43,7 +43,16 @@ document.addEventListener('click', e => {
 function toast(msg, cls='') {
   const d = document.createElement('div');
   d.className = 'toast ' + cls;
-  d.textContent = msg;
+  const icon = document.createElement('i');
+  icon.textContent = cls === 'ok' ? '✓' : cls === 'err' ? '!' : '↗';
+  const body = document.createElement('div');
+  const title = document.createElement('b');
+  title.textContent = cls === 'ok' ? 'Success' : cls === 'err' ? 'Attention' : 'Notice';
+  const text = document.createElement('span');
+  text.textContent = msg;
+  body.append(title, text);
+  d.append(icon, body, document.createElement('em'));
+  d.onclick = () => d.remove();
   $('toasts').appendChild(d);
   setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, 4200);
 }
@@ -153,7 +162,11 @@ async function loadPool() {
     setChip('chipBal', 'Balances: enter private key', 'warn');
   }
   estRefresh();
-  $('btnStart').disabled = !pk || !routerOk;
+  if (!S.quoteIs0) {
+    log('quote token is not token0 of this pool: swap direction and estimates would be wrong, start locked', 'err');
+    toast('Unsupported token order — start locked', 'err');
+  }
+  $('btnStart').disabled = !pk || !routerOk || !S.quoteIs0;
   cut('load', { routerOk, price: shown, liquidity: compact(S.L) });
   toast(`Pool loaded — ${S.tSym}/${S.qSym}`, 'ok');
   log(`pool loaded · L=${compact(S.L)} · ${pk?'wallet ready':'no key yet'}`, 'ok');
@@ -249,7 +262,7 @@ async function runCycles() {
   const qAddr = $('inQuote').value.trim(), tAddr = $('inToken').value.trim();
   const amtHuman = $('inAmount').value.trim();
   S.running = true;
-  $('btnStart').disabled = true; $('btnStop').disabled = false;
+  $('btnStart').disabled = true; $('btnStop').disabled = false; $('btnSim').disabled = true;
   $('stStatus').textContent = 'running';
   log(`=== start · ${cycles} cycles · ${amtHuman} ${S.tSym} · slip ${slip}% ===`, 'ok');
   toast(`Engine started — ${cycles} cycles`, 'ok');
@@ -318,12 +331,22 @@ async function runCycles() {
   }
   S.running = false;
   $('stStatus').textContent = 'idle';
-  $('btnStart').disabled = false; $('btnStop').disabled = true;
+  $('btnStart').disabled = false; $('btnStop').disabled = true; $('btnSim').disabled = false;
 }
 
 /* ================= wiring ================= */
 $('btnLoad').onclick = () => loadPool().catch(e => { log('load error: ' + (e.reason||e.message||e), 'err'); toast('Load failed: ' + (e.reason||e.message||e).slice(0,80), 'err'); });
-$('btnStart').onclick = runCycles;
+$('btnStart').onclick = () => {
+  if (S.running) return;
+  const cycles = parseInt($('inCycles').value) || 1;
+  const a = amountRaw();
+  const per = inForOutY(a) - outXForInY(a);
+  window.dispatchEvent(new CustomEvent('ct-confirm', { detail: {
+    pair: S.tSym + ' / ' + S.qSym, amount: $('inAmount').value.trim() + ' ' + S.tSym, cycles,
+    slip: (parseFloat($('inSlip').value) || 2) + '%',
+    per: fmt(per, S.qDec) + ' ' + S.qSym, total: fmt(per * BigInt(cycles), S.qDec) + ' ' + S.qSym,
+    confirm: runCycles } }));
+};
 $('btnStop').onclick = () => { S.running = false; toast('Stopping after this tx…'); };
 $('btnClear').onclick = () => { localStorage.removeItem('ct_hist'); renderHist(); toast('History cleared'); };
 ['inAmount','inCycles','inSlip'].forEach(id => $(id).addEventListener('input', () => { saveCfg(); estRefresh(); }));

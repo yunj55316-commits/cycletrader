@@ -33,14 +33,30 @@ export default function Stage() {
   const [cut, setCut] = useState<(Cut & { id: number; preview: boolean }) | null>(null);
   const [open, setOpen] = useState(false);
 
+  const chain = useRef({ done: 0, total: 0 });
+
   const show = useCallback((data: CutData, force = false) => {
     if (data.type === "pulse") return engine.current?.pulse();
+    const fx = engine.current?.extras;
+    if (fx && !force) {
+      if (data.type === "load") {
+        fx.setData("pair", `${data.sym} / ${data.quote}`);
+        fx.setData("price", data.price ?? "—");
+        fx.setData("liq", data.liquidity ?? "—");
+      }
+      const c0 = chain.current;
+      if (data.cycles) c0.total = data.cycles;
+      if (data.type === "buy") c0.done = (data.n ?? 1) - 1;
+      if (data.type === "cycle") c0.done = data.n ?? c0.done;
+      if (["buy", "sell", "cycle", "done", "stopped", "error"].includes(data.type))
+        fx.setChain(c0.done, c0.total, !["done", "stopped", "error"].includes(data.type));
+    }
     const c = buildCut(data);
-    if (!force && data.sym && data.sym !== "TOKEN") engine.current?.setSymbol(data.sym);
+    if (!force && !data.sim && data.sym && data.sym !== "TOKEN") engine.current?.setSymbol(data.sym);
     if (prefsRef.current.sound) playSound(c.shot);
     if (!force && !prefsRef.current.cuts) return engine.current?.pulse();
     engine.current?.play(c.shot, c.dur);
-    setCut({ ...c, id: performance.now(), preview: force });
+    setCut({ ...c, id: performance.now(), preview: force || !!data.sim });
   }, []);
 
   const end = useCallback(() => {
@@ -125,10 +141,10 @@ export default function Stage() {
       {cut && (
         <div className={`cinematic ${cut.shot}`} key={cut.id} role="status">
           <div className="letter top">
-            <span className="rec">● {cut.preview ? "PREVIEW" : "LIVE SCENE"}</span>
+            <span className="rec">● {cut.preview ? "PREVIEW · NO TRADES" : "LIVE SCENE"}</span>
             <span>{cut.chapter}</span>
             <div>
-              {running && <button className="stop" onClick={() => document.getElementById("btnStop")!.click()}>■ Stop cycles</button>}
+              {running && !cut.preview && <button className="stop" onClick={() => document.getElementById("btnStop")!.click()}>■ Stop cycles</button>}
               <button onClick={end}>Skip ▸▸ <kbd>Esc</kbd></button>
             </div>
           </div>
@@ -138,9 +154,11 @@ export default function Stage() {
           </div>
           <div className="boxes">
             {cut.boxes.map(([k, v], i) => (
-              <div className="cbox hud" style={{ animationDelay: `${0.4 + i * 0.18}s` }} key={k}>
-                <label>{k}</label>
-                <b>{v}</b>
+              <div className="cube-wrap" style={{ animationDelay: `${0.4 + i * 0.18}s` }} key={k}>
+                <div className="cbox hud tilt">
+                  <label>{k}</label>
+                  <b>{v}</b>
+                </div>
               </div>
             ))}
           </div>
