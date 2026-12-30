@@ -1,0 +1,28 @@
+/* Junkie Wallet Kit: change these to restyle it */
+.kit-veil, .kit-btn { --kit-lime: #c3e63c; --kit-teal: #1f9078; --kit-ink: #0b1718; }
+.kit-btn { border: 2px solid var(--kit-lime); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; background: var(--kit-lime); color: var(--kit-ink); cursor: pointer; white-space: nowrap; }
+.kit-btn.on { background: transparent; color: var(--kit-lime); }
+.kit-veil { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; overflow-y: auto; padding: 16px; background: rgba(3, 10, 11, .82); backdrop-filter: blur(6px); }
+.kit { position: relative; width: min(390px, 100%); padding: 22px; border: 3px solid var(--kit-lime); border-radius: 22px; background: linear-gradient(180deg, #14393a, var(--kit-ink)); box-shadow: 0 0 60px rgba(195, 230, 60, .35); color: #f8faf6; text-align: center; outline: none; }
+.kit button, .kit a { font: inherit; color: inherit; cursor: pointer; }
+.kit-x { position: absolute; top: 10px; right: 12px; background: none; border: 0; }
+.kit-logo { width: 92px; height: 92px; margin: -6px auto 0; display: block; }
+.kit h2 { margin: 4px 0; font-family: 'Rubik Wet Paint', 'Permanent Marker', cursive; color: var(--kit-lime); }
+.kit-note { font-size: .85rem; opacity: .85; margin: 0 0 14px; }
+.kit-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.kit-tabs button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--kit-teal); background: none; }
+.kit-tabs button[aria-selected="true"] { background: var(--kit-teal); font-weight: 700; }
+.kit-list { display: grid; gap: 8px; }
+.kit-list button { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--kit-teal); background: rgba(31, 144, 120, .15); font-weight: 700; text-align: left; }
+.kit-list button:hover { border-color: var(--kit-lime); }
+.kit-list img, .kit-list i { width: 28px; height: 28px; font-style: normal; font-size: 22px; text-align: center; }
+.kit-list small { margin-left: auto; opacity: .65; font-weight: 400; }
+.kit-account { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--kit-lime); border-radius: 12px; }
+.kit-account span { display: grid; text-align: left; font-size: .8rem; }
+.kit-account button { background: none; border: 0; text-decoration: underline; }
+.kit-qr { display: grid; gap: 8px; justify-items: center; margin-top: 12px; }
+.kit-qr img { width: 230px; border-radius: 14px; border: 4px solid var(--kit-lime); }
+.kit-qr button { background: none; border: 1px solid var(--kit-teal); border-radius: 8px; padding: 6px 12px; }
+.kit-empty { font-size: .85rem; opacity: .75; }
+.kit-busy { color: var(--kit-lime); }
+.kit-error { color: #ff8f7a; font-size: .85rem; }

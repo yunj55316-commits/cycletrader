@@ -15,9 +15,20 @@ The source is in `source/`. To rebuild:
 - `src/ui/Intro.tsx`, `src/scene/IntroScene.ts`: 3D intro shown once per browser session (**Watch intro** replays it)
 - `src/ui/Home.tsx`, `src/ui/content.ts`, `src/junkie.css`: home page, intro copy and compact layout
 - `src/ui/ChainLogo.tsx`: SOL, BNB, ETH and Base emblems
-- `src/assets/`: artwork. `logo.webp` is the brand logo
+- `src/assets/`: artwork. `brand.svg` is a redraw of the logo; add the original as `logo.png` or `logo.jpg` and rebuild to use it instead
+- `src/wallet/`: Junkie Wallet Kit (`kit.ts` logic, `ConnectKit.tsx` screen, `kit.css` colours)
 
 Use burner keys only. Token approvals are unlimited until revoked. Trading with yourself to create volume (wash trading) is illegal in many places.
+
+## Wallet kit
+
+The Launchpad uses our own connect screen. Browser wallets (EVM and Solana) work with no setup. Phone wallets on Base, Ethereum and BNB connect by WalletConnect QR code and need a Reown project ID:
+
+1. Create a project (AppKit type) at https://dashboard.reown.com and copy the Project ID.
+2. Paste it into `<meta name="reown-project-id" content="">` near the top of `index.html` (both the root file and `source/index.html`).
+3. Add your site's domain to the project's allow list in the dashboard.
+
+A connected wallet approves every transaction. The console does not use the kit.
 
 ## Launchpad (create a coin)
 

@@ -1,3 +1,4 @@
+import { solanaWallet } from "../wallet/kit";
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { ethers } from "ethers";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
@@ -190,10 +191,8 @@ function CreatePage() {
           if (!ctx.key) throw new Error("Paste a Solana key first.");
           owner = Keypair.fromSecretKey(ctx.key.startsWith("[") ? Uint8Array.from(JSON.parse(ctx.key)) : bs58.decode(ctx.key)).publicKey;
         } else {
-          const w = window as unknown as { solana?: { connect: () => Promise<unknown>; publicKey: PublicKey } };
-          if (!w.solana) throw new Error("No Solana wallet found.");
-          await w.solana.connect();
-          owner = w.solana.publicKey;
+          const wallet = await solanaWallet();
+          owner = new PublicKey(wallet.publicKey!.toBase58());
         }
         const lamports = await new Connection(ctx.rpc, "confirmed").getBalance(owner);
         setBalance(`${owner.toBase58().slice(0, 6)}… · ${(lamports / 1e9).toFixed(4)} SOL`);

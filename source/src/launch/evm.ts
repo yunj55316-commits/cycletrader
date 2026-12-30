@@ -1,5 +1,6 @@
 import { ethers } from "ethers";
 import type { Ctx } from "./types";
+import { evmWallet } from "../wallet/kit";
 
 type Injected = ethers.providers.ExternalProvider & { request: (a: { method: string; params?: unknown[] }) => Promise<unknown> };
 
@@ -12,9 +13,7 @@ export async function evmSigner(chainId: number, chain: string, ctx: Ctx) {
     const signer = new ethers.Wallet(ctx.key, provider);
     return { signer: signer as ethers.Signer, address: signer.address, provider: provider as ethers.providers.Provider };
   }
-  const injected = (window as unknown as { ethereum?: Injected }).ethereum;
-  if (!injected) throw new Error("No browser wallet found. Open the app in a tab with a wallet extension, or use a burner key.");
-  await injected.request({ method: "eth_requestAccounts" });
+  const injected = (await evmWallet()) as unknown as Injected;
   if (Number(await injected.request({ method: "eth_chainId" })) !== chainId)
     await injected.request({ method: "wallet_switchEthereumChain", params: [{ chainId: ethers.utils.hexValue(chainId) }] });
   const provider = new ethers.providers.Web3Provider(injected, chainId);

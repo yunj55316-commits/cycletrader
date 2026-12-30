@@ -64,6 +64,8 @@ export class IntroScene {
   private cube: THREE.Mesh;
   private orb: THREE.Mesh;
   private rain: THREE.InstancedMesh;
+  private warp: THREE.InstancedMesh;
+  private stars = Array.from({ length: 160 }, () => ({ a: Math.random() * Math.PI * 2, r: 2.5 + Math.random() * 9, z: Math.random() * 40 }));
   private drops = Array.from({ length: 90 }, () => ({
     x: (Math.random() - 0.5) * 22, y: Math.random() * 16 - 8, z: -2 - Math.random() * 10, v: 0.6 + Math.random() * 1.8, r: Math.random() * 6,
   }));
@@ -130,7 +132,9 @@ export class IntroScene {
     this.scanner.add(this.cube);
 
     this.rain = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 20).rotateX(Math.PI / 2), glow(LIME, 0.2), this.drops.length);
-    this.scene.add(this.hero, this.steps, this.scanner, this.rain, ...this.coins);
+    this.warp = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.025, 1), new THREE.MeshBasicMaterial({ color: LIME, transparent: true, opacity: 0.65 }), this.stars.length);
+    this.warp.frustumCulled = false;
+    this.scene.add(this.hero, this.steps, this.scanner, this.rain, this.warp, ...this.coins);
     this.steps.scale.setScalar(0.01);
     this.scanner.scale.setScalar(0.01);
 
@@ -223,6 +227,19 @@ export class IntroScene {
       this.rain.setMatrixAt(i, this.dummy.matrix);
     });
     this.rain.instanceMatrix.needsUpdate = true;
+
+    // streaks fly past the camera, hardest right after a scene change
+    const speed = this.motion ? 3 + Math.max(0, 1 - this.since / 1.6) * 34 : 0;
+    this.stars.forEach((s, i) => {
+      if (this.motion) s.z = (s.z + speed * dt) % 40;
+      this.dummy.position.set(Math.cos(s.a) * s.r, Math.sin(s.a) * s.r, s.z - 30);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.scale.set(1, 1, 0.3 + speed * 0.09);
+      this.dummy.updateMatrix();
+      this.warp.setMatrixAt(i, this.dummy.matrix);
+    });
+    this.dummy.scale.setScalar(1);
+    this.warp.instanceMatrix.needsUpdate = true;
 
     // slow push-in on every new chapter
     const push = this.motion ? Math.max(0, 1 - this.since / 2.2) ** 3 * 5 : 0;

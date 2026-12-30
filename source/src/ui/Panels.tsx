@@ -4,6 +4,7 @@ import CreatePage from "./CreatePage";
 import LaunchesPage from "./LaunchesPage";
 import Logo from "./Logo";
 import Home from "./Home";
+import { ConnectButton } from "../wallet/ConnectKit";
 
 // Static markup: the cycle engine updates these nodes by id, so this never re-renders.
 function Panels() {
@@ -29,7 +30,8 @@ function Panels() {
       </div>
       <a href="#" data-page="docs" className="nav-link">Docs</a>
     </div>
-    <button type="button" className="wallet-chip" id="walletChip" data-setup="" title="Wallet & pool"><span className="dot"></span>Wallet not loaded</button>
+    <ConnectButton />
+    <button type="button" className="wallet-chip" id="walletChip" data-setup="" title="Wallet & pool"><span className="dot"></span>Console key</button>
   </div>
 </nav>
 

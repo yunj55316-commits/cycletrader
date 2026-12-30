@@ -16,6 +16,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
+      // our own modal replaces Reown's, so its UI is left out of the bundle
+      "@reown/appkit/core": path.resolve(__dirname, "src/wallet/no-appkit.ts"),
     },
   },
 });

@@ -7,6 +7,7 @@ import SetupModal from "./ui/SetupModal";
 import { initExtras } from "./ui/terminal";
 import ForgeCutscene from "./ui/ForgeCutscene";
 import Intro from "./ui/Intro";
+import ConnectKit from "./wallet/ConnectKit";
 
 let started = false;
 
@@ -28,6 +29,7 @@ export default function App() {
       <LaunchModal />
       <ForgeCutscene />
       <Intro />
+      <ConnectKit />
     </>
   );
 }

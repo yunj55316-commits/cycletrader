@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import logo from "../assets/logo.webp";
+import { BRAND as logo } from "./brand";
 import { CHAPTERS, IntroScene } from "../scene/IntroScene";
-import { HOW, WHY } from "./content";
+import { HOW } from "./content";
 
-const SEEN = "cj_intro_seen";
-const SECONDS = [5, 6, 8, 7];
+const SEEN = "cj_intro_v2";
+const SECONDS = [6, 7, 9, 8];
 
-const SLIDES: { kicker: string; title: string; body: ReactNode }[] = [
-  { kicker: "Welcome, degen", title: "Crypto Junkie", body: <p>Your own launchpad for SOL, BNB, ETH and Base. Here is how it works in half a minute.</p> },
-  { kicker: "One brand, four chains", title: "Pick your poison", body: <p>Fill in your coin once, then choose Junkie SOL, Junkie BNB, Junkie ETH or Junkie Base. The protocol behind each one is named on screen before you sign.</p> },
-  { kicker: "How the site works", title: "Four moves to launch", body: <ol>{HOW.map(([t, d]) => <li key={t}><b>{t}.</b> {d}</li>)}</ol> },
-  { kicker: "Before your money moves", title: "Simulated first", body: <p>Every launch is rehearsed against the chain before it is sent. If it would revert, it stops there. A rehearsal is not a price or profit guarantee.</p> },
-  { kicker: "Why Junkie", title: "Stop tab-hopping", body: <ul>{WHY.map(([icon, t]) => <li key={t}><span aria-hidden="true">{icon}</span> {t}</li>)}</ul> },
+const SLIDES: { shout: string; kicker: string; title: string; body: ReactNode }[] = [
+  { shout: "WAKE UP", kicker: "This is Crypto Junkie", title: "Your coin. Your wallet. Your call.", body: <p>A launchpad for people who live on-chain. Name a coin, give it a face and put it on a real market, without handing anyone your keys.</p> },
+  { shout: "4 CHAINS", kicker: "Stop tab-hopping", title: "One form. SOL, BNB, ETH, Base.", body: <p>Fill in your coin once and pick where it lives. The protocol behind each network is named on screen before you sign.</p> },
+  { shout: "4 MOVES", kicker: "That is the whole thing", title: "Idea to market", body: <ol>{HOW.map(([t, d]) => <li key={t}><b>{t}.</b> {d}</li>)}</ol> },
+  { shout: "YOU SIGN", kicker: "No blind clicks", title: "Rehearsed, then approved", body: <p>Every launch is simulated first. Connect a wallet and you approve each transaction yourself, or use a burner key that stays in this tab and signs for you.</p> },
+  { shout: "REAL MONEY", kicker: "Straight talk", title: "No promises. No safety net.", body: <p>Most new coins go to zero and on-chain transactions cannot be undone. A simulation is not a profit guarantee. Only risk what you can lose.</p> },
 ];
 
 export default function Intro() {
@@ -90,6 +90,8 @@ export default function Intro() {
         {!last && <button onClick={() => setPaused(!paused)}>{paused ? "▶ Play" : "❚❚ Pause"}</button>}
         <button onClick={close}>Skip ✕</button>
       </header>
+      <i className="intro-flash" key={`flash-${at}`} aria-hidden="true" />
+      <b className="intro-shout" key={`shout-${at}`} aria-hidden="true">{slide.shout}</b>
       <div className="intro-stage"><canvas ref={canvas} aria-hidden="true" /></div>
       <div className="intro-copy" key={at} aria-live="polite">
         <small>{slide.kicker}</small>

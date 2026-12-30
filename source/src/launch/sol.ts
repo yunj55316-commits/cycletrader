@@ -7,6 +7,7 @@ import BN from "bn.js";
 import bs58 from "bs58";
 import { CURVES, TOTAL_SUPPLY } from "./base/curve";
 import type { CoinInfo, Ctx, LaunchResult } from "./types";
+import { solanaWallet } from "../wallet/kit";
 
 // Meteora Dynamic Bonding Curve, quoted in SOL, copying the shape of the Base curve.
 const WSOL = new PublicKey("So11111111111111111111111111111111111111112");
@@ -80,10 +81,7 @@ async function solWallet(ctx: Ctx) {
     }
     return { publicKey: pair.publicKey, sign: async (tx: Transaction) => (tx.partialSign(pair), tx) };
   }
-  const w = window as unknown as { phantom?: { solana?: Phantom }; solana?: Phantom };
-  const injected = w.phantom?.solana ?? w.solana;
-  if (!injected) throw new Error("No Solana wallet found. Install Phantom or similar, or use a burner key.");
-  await injected.connect();
+  const injected = (await solanaWallet()) as unknown as Phantom;
   return { publicKey: injected.publicKey, sign: (tx: Transaction) => injected.signTransaction(tx) };
 }
 

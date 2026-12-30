@@ -97,3 +97,12 @@ footer { padding-top: 12px; }
   .chain-card .chain-logo { grid-row: auto; }
   .intro-copy p { font-size: 14px; }
 }
+
+/* cutscene punch: flash, giant shout and slam-in titles */
+.intro-flash { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: #e9ff9a; opacity: 0; animation: intro-flash .45s ease-out; }
+@keyframes intro-flash { from { opacity: .7; } to { opacity: 0; } }
+.intro-shout { display: block; flex: none; text-align: center; white-space: nowrap; line-height: 1; font-family: 'Rubik Wet Paint', 'Permanent Marker', cursive; font-weight: 400; font-size: clamp(44px, 12vw, 150px); color: #c3e63c; text-shadow: 0 0 34px rgba(195, 230, 60, .65), 5px 5px 0 #1f9078; animation: intro-slam .55s cubic-bezier(.2, 1.4, .35, 1) both; }
+@keyframes intro-slam { from { opacity: 0; transform: scale(2.6) rotate(-6deg); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+.intro header img { object-fit: contain; }
+@media (max-height: 640px) { .intro-shout { font-size: 40px; } }
+@media (prefers-reduced-motion: reduce) { .intro-flash { display: none; } .intro-shout { animation: none; } }

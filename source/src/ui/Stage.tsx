@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { JunkieScene } from "../scene/JunkieScene";
-import logo from "../assets/logo.webp";
+import { BRAND as logo } from "./brand";
 import type { CutData } from "./events";
 import { playSound } from "./sound";
 
