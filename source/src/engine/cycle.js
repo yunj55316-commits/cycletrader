@@ -1,4 +1,9 @@
+// Ported from the original app.js. Trading logic is unchanged apart from cutscene hooks.
+import { ethers } from 'ethers';
+
+export function initEngine() {
 /* CycleTrader — client-side PancakeSwap V3 cycle engine + cinematic three.js scene */
+const cut = (type, data = {}) => window.dispatchEvent(new CustomEvent('ct-cut', { detail: { type, sym: S.tSym, quote: S.qSym, ...data } }));
 const $ = id => document.getElementById(id);
 const Q96 = 1n << 96n;
 const ROUTER = '0x1b81D678ffb9C0263b24A97847620C99d213eB14'; // PancakeSwap V3 SwapRouter (Base)
@@ -31,6 +36,7 @@ document.addEventListener('click', e => {
   document.querySelectorAll('.page').forEach(s => s.classList.toggle('active', s.id === 'page-' + p));
   document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.page === p));
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.dispatchEvent(new CustomEvent('ct-page', { detail: p }));
 });
 
 /* ================= toasts ================= */
@@ -123,7 +129,7 @@ async function loadPool() {
   S.tDec = S.quoteIs0 ? await t1c.decimals() : await t0c.decimals();
   try { S.qSym = await (S.quoteIs0 ? t0c : t1c).symbol(); } catch(e){}
   try { S.tSym = await (S.quoteIs0 ? t1c : t0c).symbol(); } catch(e){}
-  setChip('chipPair', `Pair: ${S.qSym}/${S.tSym} · fee ${FEE/100}%`, 'ok');
+  setChip('chipPair', `Pair: ${S.qSym}/${S.tSym} · fee ${FEE/10000}%`, 'ok');
 
   // slot0 raw (fork-safe, hex must carry 0x prefix for BigInt)
   const raw = await S.provider.call({ to: poolAddr, data: '0x3850c7bd' });
@@ -147,8 +153,8 @@ async function loadPool() {
     setChip('chipBal', 'Balances: enter private key', 'warn');
   }
   estRefresh();
-  $('btnStart').disabled = !pk;
-  window.dispatchEvent(new CustomEvent('ct-pulse'));
+  $('btnStart').disabled = !pk || !routerOk;
+  cut('load', { routerOk, price: shown, liquidity: compact(S.L) });
   toast(`Pool loaded — ${S.tSym}/${S.qSym}`, 'ok');
   log(`pool loaded · L=${compact(S.L)} · ${pk?'wallet ready':'no key yet'}`, 'ok');
 }
@@ -194,6 +200,7 @@ async function ensureAllowance(tokenAddr, needRaw) {
   if (cur.gte(ethers.BigNumber.from(needRaw.toString()))) return;
   log(`approving ${tokenAddr.slice(0,8)}… to router`);
   toast('Sending approval…');
+  cut('approve', { token: tokenAddr });
   const tx = await c.approve(ROUTER, ethers.constants.MaxUint256, await feeOverrides(80000));
   logTx(tx.hash);
   await tx.wait(1);
@@ -267,9 +274,10 @@ async function runCycles() {
         [tokenIn0, tokenOut0, FEE, S.wallet.address, deadline, a.toString(), cap.toString(), 0],
         await feeOverrides(320000));
       logTx(buyTx.hash);
+      cut('buy', { n: c, cycles, amount: amtHuman, limit: estCost, tx: buyTx.hash });
       const br = await buyTx.wait(1);
       if (br.status !== 1) throw new Error('buy reverted');
-      window.dispatchEvent(new CustomEvent('ct-pulse'));
+      cut('pulse');
       toast(`#${c} buy confirmed`, 'ok');
 
       // SELL exactInputSingle (exact amount back)
@@ -285,9 +293,10 @@ async function runCycles() {
         [tokenOut0, tokenIn0, FEE, S.wallet.address, deadline, sellRaw.toString(), minOut.toString(), 0],
         await feeOverrides(320000));
       logTx(sellTx.hash);
+      cut('sell', { n: c, cycles, amount: fmt(sellRaw, S.tDec), limit: fmt(minOut, S.qDec), tx: sellTx.hash });
       const sr = await sellTx.wait(1);
       if (sr.status !== 1) throw new Error('sell reverted');
-      window.dispatchEvent(new CustomEvent('ct-pulse'));
+      cut('cycle', { n: c, cycles });
       toast(`#${c} cycle complete`, 'ok');
 
       await refreshBalances();
@@ -295,13 +304,15 @@ async function runCycles() {
       $('bar').style.width = (c/cycles*100) + '%';
       pushHist({ n: c, time: new Date().toLocaleTimeString(), amount: amtHuman,
                  amountTokens: parseFloat(amtHuman) || 0, cost: estCost, ret: retHuman,
-                 net: (parseFloat(estCost) || 0) - (parseFloat(retHuman) || 0),
+                 net: (parseFloat(estCost.replace(/,/g, '')) || 0) - (parseFloat(retHuman.replace(/,/g, '')) || 0),
                  buyTx: buyTx.hash, sellTx: sellTx.hash });
       log(`#${c} cycle complete`, 'ok');
     }
     log(S.running ? `=== all ${cycles} cycles done ===` : '=== stopped by user ===', 'ok');
     if (S.running) toast('All cycles done', 'ok');
+    cut(S.running ? 'done' : 'stopped', { cycles });
   } catch (e) {
+    cut('error', { message: String(e.reason || e.message || e).slice(0, 160) });
     log('ERROR: ' + (e.reason || e.message || e), 'err');
     toast('Error: ' + (e.reason || e.message || e).slice(0, 90), 'err');
   }
@@ -309,162 +320,6 @@ async function runCycles() {
   $('stStatus').textContent = 'idle';
   $('btnStart').disabled = false; $('btnStop').disabled = true;
 }
-
-/* ================= three.js cinematic scene ================= */
-(function scene() {
-  const canvas = $('scene3d');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  const sc = new THREE.Scene();
-  sc.fog = new THREE.FogExp2(0x07090f, 0.05);
-  const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
-  cam.position.set(0, 0.6, 5.2);
-
-  // lights
-  sc.add(new THREE.AmbientLight(0x24335c, 1.15));
-  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 6, 5); sc.add(key);
-  const blue = new THREE.PointLight(0x0052ff, 2.6, 22); blue.position.set(-4.5, 2, 2); sc.add(blue);
-  const cyan = new THREE.PointLight(0x00c8ff, 2.0, 16); cyan.position.set(4.5, -2, 3.5); sc.add(cyan);
-
-  // soft glow sprite behind coin
-  function glowTex() {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    const g = cv.getContext('2d');
-    const rg = g.createRadialGradient(128,128,10,128,128,128);
-    rg.addColorStop(0,'rgba(40,90,255,.85)'); rg.addColorStop(.45,'rgba(20,60,190,.28)'); rg.addColorStop(1,'rgba(0,0,0,0)');
-    g.fillStyle = rg; g.fillRect(0,0,256,256);
-    return new THREE.CanvasTexture(cv);
-  }
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), blending:THREE.AdditiveBlending, transparent:true, opacity:.9, depthWrite:false }));
-  glow.scale.set(7.5, 7.5, 1); glow.position.z = -1.6; sc.add(glow);
-
-  // coin face texture
-  function faceTex(sym) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 512;
-    const g = cv.getContext('2d');
-    const rg = g.createRadialGradient(256,256,60,256,256,256);
-    rg.addColorStop(0,'#1b2a4d'); rg.addColorStop(.75,'#0e1830'); rg.addColorStop(1,'#0a1224');
-    g.fillStyle = rg; g.fillRect(0,0,512,512);
-    g.strokeStyle = '#2e5fd0'; g.lineWidth = 10;
-    g.beginPath(); g.arc(256,256,225,0,7); g.stroke();
-    g.strokeStyle = '#4d8dff'; g.lineWidth = 3;
-    g.beginPath(); g.arc(256,256,195,0,7); g.stroke();
-    for (let i = 0; i < 60; i++) {
-      const a = i/60*Math.PI*2;
-      g.strokeStyle = i%5 ? 'rgba(90,140,255,.35)' : '#4d8dff';
-      g.lineWidth = i%5 ? 2 : 4;
-      g.beginPath();
-      g.moveTo(256+Math.cos(a)*215, 256+Math.sin(a)*215);
-      g.lineTo(256+Math.cos(a)*238, 256+Math.sin(a)*238);
-      g.stroke();
-    }
-    g.fillStyle = '#dfeaff'; g.font = '800 105px Inter,sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(sym, 256, 252);
-    g.fillStyle = 'rgba(140,180,255,.8)'; g.font = '600 24px monospace';
-    g.fillText('BASE · V3', 256, 348);
-    return new THREE.CanvasTexture(cv);
-  }
-
-  let symbol = '5K';
-  const group = new THREE.Group(); sc.add(group);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.32, 0.22, 128, 1, false),
-    new THREE.MeshStandardMaterial({ color:0x7d94d8, metalness:.95, roughness:.22 }));
-  body.rotation.x = Math.PI/2; group.add(body);
-  const faceGeo = new THREE.CircleGeometry(1.28, 128);
-  const f1 = new THREE.Mesh(faceGeo, new THREE.MeshStandardMaterial({ map:faceTex(symbol), metalness:.55, roughness:.38 }));
-  f1.position.z = 0.115; group.add(f1);
-  const f2 = f1.clone(); f2.position.z = -0.115; f2.rotation.y = Math.PI; group.add(f2);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.035, 24, 140),
-    new THREE.MeshStandardMaterial({ color:0x4d8dff, metalness:.9, roughness:.25, emissive:0x0a2a66, emissiveIntensity:.6 }));
-  rim.rotation.x = Math.PI/2; group.add(rim);
-  const inner = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.012, 16, 120),
-    new THREE.MeshStandardMaterial({ color:0x00c8ff, metalness:.85, roughness:.3, emissive:0x0a4a66, emissiveIntensity:.5 }));
-  inner.rotation.x = Math.PI/2; group.add(inner);
-
-  // orbit rings + satellites
-  const sats = [];
-  [[2.3, .45, 0x3d7bff], [2.7, -.3, 0x00c8ff], [3.05, .12, 0x7fb0ff]].forEach(([r, tilt, col], i) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 160),
-      new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.28 }));
-    ring.rotation.x = Math.PI/2 + tilt; sc.add(ring);
-    const sat = new THREE.Mesh(new THREE.OctahedronGeometry(0.09),
-      new THREE.MeshStandardMaterial({ color:col, metalness:.9, roughness:.25, emissive:col, emissiveIntensity:.5 }));
-    sat.userData = { r, tilt, a: i*2.1, speed: .55 + i*.17 };
-    sc.add(sat); sats.push(sat);
-  });
-
-  // grid floor
-  const grid = new THREE.GridHelper(34, 46, 0x0d2444, 0x0a1830);
-  grid.position.y = -2.3; sc.add(grid);
-
-  // starfield
-  const N = 1200, pos = new Float32Array(N*3);
-  for (let i = 0; i < N; i++) {
-    const r = 3 + Math.random()*9, t = Math.random()*Math.PI*2, p = Math.acos(2*Math.random()-1);
-    pos[i*3] = r*Math.sin(p)*Math.cos(t); pos[i*3+1] = r*Math.sin(p)*Math.sin(t); pos[i*3+2] = r*Math.cos(p);
-  }
-  const pgeo = new THREE.BufferGeometry();
-  pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const stars = new THREE.Points(pgeo, new THREE.PointsMaterial({ color:0x5d8dff, size:0.02, transparent:true, opacity:.7 }));
-  sc.add(stars);
-
-  // shockwaves
-  const waves = [];
-  function shock() {
-    const m = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.42, 90),
-      new THREE.MeshBasicMaterial({ color:0x4d9dff, transparent:true, opacity:.85, side:THREE.DoubleSide }));
-    m.rotation.x = Math.PI/2; sc.add(m); waves.push({ m, t0: performance.now() });
-  }
-
-  let scale = 1, target = 1, spinBoost = 0, userRot = 0, dragging = false, lastX = 0;
-  addEventListener('ct-pulse', () => {
-    target = 1.2; spinBoost = .35; shock();
-    if (S.tSym && S.tSym !== 'TOKEN') {
-      const s = S.tSym.slice(0,4).toUpperCase();
-      if (s !== symbol) { symbol = s;
-        f1.material.map = faceTex(symbol); f1.material.needsUpdate = true;
-        f2.material.map = f1.material.map; f2.material.needsUpdate = true; }
-    }
-  });
-  canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
-  addEventListener('pointerup', () => dragging = false);
-  addEventListener('pointermove', e => {
-    if (dragging) { userRot += (e.clientX - lastX) * .006; lastX = e.clientX; }
-  });
-
-  function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix();
-  }
-  addEventListener('resize', resize); resize();
-
-  const t0 = performance.now();
-  (function anim() {
-    requestAnimationFrame(anim);
-    const t = (performance.now() - t0)/1000;
-    scale += (target - scale)*.08; target += (1 - target)*.06;
-    group.scale.setScalar(scale);
-    spinBoost *= .96;
-    group.rotation.y = t*(0.55 + spinBoost) + userRot;
-    group.rotation.x = Math.sin(t*.5)*.12 + .15;
-    group.position.y = Math.sin(t*1.1)*.1;
-    stars.rotation.y = t*.03;
-    glow.material.opacity = .75 + Math.sin(t*2.2)*.15 + spinBoost;
-    sats.forEach(s => {
-      const a = s.userData.a + t*s.userData.speed;
-      s.position.set(Math.cos(a)*s.userData.r, Math.sin(a)*s.userData.r*Math.sin(s.userData.tilt)*2 + Math.sin(t+a)*.06, Math.sin(a)*s.userData.r);
-      s.rotation.y = t*2;
-    });
-    for (let i = waves.length-1; i >= 0; i--) {
-      const w = waves[i], p = (performance.now() - w.t0)/900;
-      if (p >= 1) { sc.remove(w.m); w.m.geometry.dispose(); w.m.material.dispose(); waves.splice(i,1); continue; }
-      w.m.scale.setScalar(1 + p*4.5);
-      w.m.material.opacity = .85*(1-p);
-    }
-    renderer.render(sc, cam);
-  })();
-})();
 
 /* ================= wiring ================= */
 $('btnLoad').onclick = () => loadPool().catch(e => { log('load error: ' + (e.reason||e.message||e), 'err'); toast('Load failed: ' + (e.reason||e.message||e).slice(0,80), 'err'); });
@@ -475,3 +330,4 @@ $('btnClear').onclick = () => { localStorage.removeItem('ct_hist'); renderHist()
 loadCfg();
 renderHist();
 log('CycleTrader ready — open the Engine page, load the pool, run cycles', 'dim');
+}
