@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CycleTrader — Base Volume Engine</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%230052ff'/><text x='50' y='66' font-size='48' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800'>5K</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+</head>
+<body>
+
+<div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="brand"><span class="brand-dot"></span>Cycle<b>Trader</b></div>
+    <div class="nav-links">
+      <a href="#" data-page="dash" class="nav-link active">Dashboard</a>
+      <a href="#" data-page="engine" class="nav-link">Engine</a>
+      <a href="#" data-page="analytics" class="nav-link">Analytics</a>
+      <a href="#" data-page="docs" class="nav-link">Docs</a>
+    </div>
+    <div class="wallet-chip" id="walletChip"><span class="dot"></span>Wallet not loaded</div>
+  </div>
+</nav>
+
+<main class="pages">
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="page active" id="page-dash">
+    <header class="hero">
+      <div class="hero-left">
+        <div class="pill"><span class="pulse-dot"></span>LIVE ON BASE MAINNET · PANCAKESWAP V3</div>
+        <h1>Volume, engineered.<br><span class="grad">Cycles, automated.</span></h1>
+        <p class="sub">Institutional-grade cycle engine for concentrated-liquidity pools. Minimum gas execution, browser-only keys, real-time 3D feedback on every trade.</p>
+        <div class="hero-ctas">
+          <button class="btn btn-primary big" data-page="engine">Launch Engine <span class="arr">→</span></button>
+          <button class="btn btn-ghost big" data-page="docs">How it works</button>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi"><b id="kPrice">—</b><label>Pool price</label></div>
+          <div class="kpi"><b id="kLiq">—</b><label>Liquidity</label></div>
+          <div class="kpi"><b>0.01%</b><label>Fee tier</label></div>
+          <div class="kpi"><b id="kGas">—</b><label>Gas balance</label></div>
+        </div>
+      </div>
+      <div class="hero-right">
+        <canvas id="scene3d"></canvas>
+        <div class="scene-overlay">
+          <div class="s-tag" id="stSym">TOKEN</div>
+          <div class="s-tag dim" id="stPrice">$—</div>
+        </div>
+      </div>
+    </header>
+  </section>
+
+  <!-- ============ ENGINE ============ -->
+  <section class="page" id="page-engine">
+    <div class="page-head">
+      <h1>Cycle <span class="grad">Engine</span></h1>
+      <p>Configure the pool, load, and run buy/sell cycles. Everything executes client-side.</p>
+    </div>
+    <div class="grid2">
+      <section class="card glass">
+        <h2><span class="ic">⚙</span> Configuration</h2>
+        <label>RPC endpoint</label>
+        <input id="inRpc" value="https://mainnet.base.org" spellcheck="false">
+        <div class="row2">
+          <div><label>Quote token (pay with)</label><input id="inQuote" value="0x5038c67d7a7652a0451b03038260fa6d3dffc2eb" spellcheck="false"></div>
+          <div><label>Trade token (buy/sell)</label><input id="inToken" value="0xbb8d01509c98f4719c0934c18009fa5bc26dbbb4" spellcheck="false"></div>
+        </div>
+        <label>Pool address</label>
+        <input id="inPool" value="0x19e189ac128821cd335dff0488b70252cf22202a" spellcheck="false">
+        <label>Private key <em>· stays in this browser tab</em></label>
+        <input id="inPk" type="password" placeholder="0x…" spellcheck="false" autocomplete="off">
+        <div class="row2">
+          <div><label>Amount per cycle (tokens)</label><input id="inAmount" value="5000" inputmode="decimal"></div>
+          <div><label>Cycles</label><input id="inCycles" value="4" inputmode="numeric"></div>
+        </div>
+        <div class="row2">
+          <div><label>Slippage %</label><input id="inSlip" value="2" inputmode="decimal"></div>
+          <div><label>Gas strategy</label><input value="Base minimum · 0.001 gwei prio" disabled></div>
+        </div>
+        <button class="btn btn-ghost" id="btnLoad">◈ Load pool &amp; verify router</button>
+        <div class="chips">
+          <span class="chip" id="chipRouter">Router: —</span>
+          <span class="chip" id="chipPair">Pair: —</span>
+          <span class="chip" id="chipBal">Balances: —</span>
+        </div>
+      </section>
+
+      <section class="card glass">
+        <h2><span class="ic">⚡</span> Execution</h2>
+        <div class="stats">
+          <div><label>Est. buy cost</label><b id="stBuy">—</b></div>
+          <div><label>Est. sell return</label><b id="stSell">—</b></div>
+          <div><label>Net / cycle</label><b id="stNet">—</b></div>
+          <div><label>Progress</label><b id="stDone">0 / 0</b></div>
+          <div><label>ETH gas left</label><b id="stGas">—</b></div>
+          <div><label>Status</label><b id="stStatus">idle</b></div>
+        </div>
+        <div class="progress"><div class="bar" id="bar"></div></div>
+        <div class="btnrow">
+          <button class="btn btn-start" id="btnStart" disabled>▶ Start cycles</button>
+          <button class="btn btn-stop" id="btnStop" disabled>■ Stop</button>
+        </div>
+        <div class="console" id="log"><div class="logline dim">— console ready —</div></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ ANALYTICS ============ -->
+  <section class="page" id="page-analytics">
+    <div class="page-head">
+      <h1>Cycle <span class="grad">Analytics</span></h1>
+      <p>Local history of every cycle executed in this browser.</p>
+    </div>
+    <div class="kpi-row wide">
+      <div class="kpi"><b id="aCycles">0</b><label>Total cycles</label></div>
+      <div class="kpi"><b id="aVol">0</b><label>Tokens cycled</label></div>
+      <div class="kpi"><b id="aCost">0</b><label>Net cost</label></div>
+      <div class="kpi"><b id="aTxs">0</b><label>Transactions</label></div>
+    </div>
+    <div class="card glass">
+      <h2><span class="ic">▤</span> History</h2>
+      <div class="tablewrap">
+        <table class="table" id="histTable">
+          <thead><tr><th>#</th><th>Time</th><th>Amount</th><th>Est. cost</th><th>Est. return</th><th>Txs</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button class="btn btn-stop" id="btnClear" style="max-width:220px">Clear history</button>
+    </div>
+  </section>
+
+  <!-- ============ DOCS ============ -->
+  <section class="page" id="page-docs">
+    <div class="page-head">
+      <h1>How it <span class="grad">works</span></h1>
+      <p>Three steps. Zero servers. Keys never leave the page.</p>
+    </div>
+    <div class="steps">
+      <div class="card glass step"><div class="stepnum">1</div><h3>Load the pool</h3><p>Paste the pool address and token pair. The app reads slot0 price, in-range liquidity, and verifies the PancakeSwap V3 router against the pool's factory automatically.</p></div>
+      <div class="card glass step"><div class="stepnum">2</div><h3>Set your cycle</h3><p>Choose amount (default 5000 tokens), number of cycles, and slippage. Approvals are sent automatically — infinite allowance, one-time per token.</p></div>
+      <div class="card glass step"><div class="stepnum">3</div><h3>Run</h3><p>Each cycle buys exactly your amount (exactOutputSingle), then sells it back (exactInputSingle) with minimum-fee EIP-1559 gas on Base. Watch it live in the console and the 3D scene.</p></div>
+    </div>
+    <div class="card glass warn-card">
+      <h2><span class="ic">⚠</span> Safety</h2>
+      <p>· Use a burner key only — anything with real value should never be pasted into a web page.<br>
+         · The quote token here ("USDT.Z") is not canonical USDT. Verify what you're trading.<br>
+         · Every tx is signed locally and broadcast straight to the RPC — nothing is logged or transmitted anywhere else.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>CycleTrader · client-side execution · PancakeSwap V3 · Base mainnet · <span class="dim">burner keys only</span></footer>
+
+<div class="toasts" id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>
